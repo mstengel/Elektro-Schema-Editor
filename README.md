@@ -2,7 +2,7 @@
 
 Browserbasiertes Text-to-Diagram- und Auswertungswerkzeug für attributierte Gebäudestrukturen (Elektro, GMA, Gebäudeautomation, Brandschutz/Sicherheit).
 
-Aktueller Stand: **Meilenstein 3 – Editor, Symbolbibliothek & Live-Auswertungen** (Schema v2). Aufbauend auf Meilenstein 2.5 (getrennte Raum- und Technikhierarchie, eigene Ansicht je Gewerk, deterministisches Flächenlayout `Fläche 2D` mit eigenständigen Karten und unsichtbaren Bereichen als Standard sowie klassischer ELK-Fallback, Schnittstellen-Badges mit optionalem Overlay, Ringe als Ringkette, kollisionsfreie Kantenbeschriftung mit Tag-Pill-Fallback, Ortsansicht Gebäude → Geschoss → Raum mit optionalen Kabeln) ergänzt M3 einen **YAML/JSON-Editor mit Live-Update und Tabellenansicht** (CodeMirror 6, lokal gebündelt), den **Symbole-Tab** mit Statusübersicht, Gewerkevorschau, lokalem SVG/PNG-Upload und Manifest-Export sowie den **Reports-Tab** mit Kabelliste, Leistungsbilanz, Stückliste, Missing-Symbols-Report und IDS-light-Qualitätschecks. Die Beispieldaten bilden ein **Bürogebäude mit 40 Räumen auf zwei Geschossen** ab (215 Geräte, 214 Kanten, 26 Ports) – inklusive ELT-Feldszenario mit Abzweigdose, vier 3er-Steckdosen und zwei Leuchtenzweigen. Das M1-Dashboard bleibt unter „Daten & Prüfung“ erreichbar.
+Aktueller Stand: **Meilenstein 3 + Bearbeitungs-Workbench (Phase 1+2)** (Schema v2). Aufbauend auf Meilenstein 2.5 (getrennte Raum- und Technikhierarchie, eigene Ansicht je Gewerk, deterministisches Flächenlayout `Fläche 2D` mit eigenständigen Karten und unsichtbaren Bereichen als Standard sowie klassischer ELK-Fallback, Schnittstellen-Badges mit optionalem Overlay, Ringe als Ringkette, kollisionsfreie Kantenbeschriftung mit Tag-Pill-Fallback, Ortsansicht Gebäude → Geschoss → Raum mit optionalen Kabeln) ergänzt M3 einen YAML/JSON-Editor mit Live-Update, den **Symbole-Tab** mit Statusübersicht, Gewerkevorschau, lokalem SVG/PNG-Upload und Manifest-Export sowie den **Reports-Tab** mit Kabelliste, Leistungsbilanz, Stückliste, Missing-Symbols-Report und IDS-light-Qualitätschecks. Unter `#editor` liegt seit der **Workbench (Phase 1+2)** eine modellzentrierte Arbeitsfläche aus Orts-/Technikbaum, Tabellen, Inspector-Formularen, Geräte-Palette und Befunde-Panel; der kanonische CodeMirror-Editor bleibt als Reiter **„Quelltext“** für Experten erhalten. Die Beispieldaten bilden ein **Bürogebäude mit 40 Räumen auf zwei Geschossen** ab (215 Geräte, 214 Kanten, 26 Ports) – inklusive ELT-Feldszenario mit Abzweigdose, vier 3er-Steckdosen und zwei Leuchtenzweigen. Das M1-Dashboard bleibt unter „Daten & Prüfung“ erreichbar.
 
 ## Voraussetzungen
 
@@ -34,7 +34,7 @@ Danach `http://localhost:8080/` öffnen. Die Seite lädt Beispieldaten und Symbo
 | --- | --- |
 | `#technik/<GEWERK>` (Standard: `#technik/ELT`) | Technikansicht eines Gewerks (`ELT`, `GMA`, `GA`, `BRAND`) mit Gewerk-Registern |
 | `#ort` | Ortsansicht Gebäude → Geschoss → Raum mit Geräten und optionalen Kabeln |
-| `#editor` | YAML/JSON-Editor (Split-View, Live-Update, Fehlerliste) mit Tabellenansicht für Knoten, Kanten, Ports und Spaces |
+| `#editor` | Bearbeitungs-Workbench: Orts-/Technikbaum, Tabellen, Inspector, Palette, Befunde; Reiter „Quelltext“ für kanonisches YAML/JSON |
 | `#symbole` | Symbolbibliothek: Status `ok`/`missing`/`unused`, Gewerkevorschau, lokaler SVG-/PNG-Upload und Download der aktualisierten `manifest.json` |
 | `#berichte` | Live-Auswertungen: Kabelliste, Leistungsbilanz, Stückliste, Missing-Symbols-Report und IDS-light-Qualitätschecks |
 | `#diagnose` | Dashboard „Daten & Prüfung“ (Validierung, Befunde, Kennzahlen, Raum- und Gewerkebäume, Kanten, Symbole, BMK) |
@@ -46,10 +46,21 @@ Danach `http://localhost:8080/` öffnen. Die Seite lädt Beispieldaten und Symbo
 
 ## Funktionsumfang
 
-### M3 – Editor, Symbolbibliothek, Live-Auswertungen
+### Bearbeitungs-Workbench unter `#editor` (Phase 1+2)
 
-- **Editor (`#editor`):** Split-View mit **CodeMirror 6** links (lokal gebündelt, keine Laufzeit-CDN) und Tabellen-/Fehlerbereich rechts. YAML/JSON-Umschalter konvertiert den Quelltext; die Live-Prüfung läuft debounct (300 ms) über `yaml` und den bestehenden Validator. Bei ungültigem Entwurf bleiben das **letzte gültige Projekt** und alle Auswertungen aktiv; Fehler erscheinen als Diagnostik im Editor (Gutter/Markierung) und als Befundliste (Schwere, Code, Meldung, Pfad/Zeile). „Beispieldaten wiederherstellen“ setzt den Ursprungstand zurück. Änderungen gelten sitzungsweit (kein `localStorage`).
-- **Tabellenansicht (im Editor):** Umschalter **Knoten / Kanten / Ports / Spaces** mit Live-Zeilenzahlen; Volltextfilter über alle Spalten (UND-Verknüpfung mehrerer Begriffe), sortierbare Spaltenköpfe (numerisch, stabil, fehlende Werte ans Ende). Knoten zeigen u. a. BMK, Tag, Typ, Raum-Pfad, Leistung, Ports und Symbol; Kanten Rolle, Ring, Schnittstelle, Kabeltyp, Länge und Reserve; Ports Gerätetyp, Klemme und Symbol; Spaces Art, Code, Pfad und Kinderzahl.
+- **Arbeitsmodell & Historie:** Der `ProjectStore` führt ein kanonisches **Arbeitsmodell** (`currentModel`) und das letzte gültige Projekt (`validAnalysis`). Modelländerungen laufen als benannte Commands (`src/domain/model-commands.ts`) mit Invarianten (eindeutige IDs, Raum-/Gewerksbezug, keine Zyklen, gültige Ports/Kabel). Jede Transaktion validiert anschließend und schreibt den Quelltext im aktuellen Format (YAML/JSON) neu. **Undo/Redo** (Stack bis 100 Schritte) umfasst Modell-Commands und gültige Quelltext-Änderungen; `⌘/Ctrl+Z` bzw. `⇧⌘/Ctrl+Z` wirken außerhalb von Eingabefeldern. Fehlgeschlagene Commands melden ihren Grund per Toast und lassen Modell, Quelltext und Historie unverändert.
+- **Navigator:** Umschalter **Orte** (Gebäude → Geschoss → Raum aus `buildSpaceTree`) / **Technik** (Betriebsmittelbäume je Gewerk aus `buildNodeTree`), Suche über ID, Name, Typ, Tag, Symbol, Zuklapp-Pfeile, Gerätezähler je Raum und Befund-Badges. Raumauswahl zeigt die Geräte direkt im Raum.
+- **Tabellen:** Register **Knoten / Kanten / Ports / Spaces** mit Live-Zählern, Volltextfilter (UND-Verknüpfung), sortierbaren Spalten (numerisch, stabil, `null` ans Ende) und Zeilen-Auswahl, die den Inspector öffnet. Tastaturbedienung: `Enter`/`Leertaste` auf einer Zeile.
+- **Inspector-Formulare:** Felder sind nach Rolle gekennzeichnet (*Bezeichner*, *Referenz*, *Katalog/Enum*, *Freitext*); Katalogwerte kommen aus Schema und Symbol-Manifest, Referenzen aus Auswahlfeldern. **Gerät** (ID inkl. Umbenennen mit Referenz-Nachführung, Name mit Projekt-Vorschlägen, Typ, Gewerk, Symbol mit Live-Vorschau/EN-81346-Hinweis, Tag mit abgeleitetem BMK, BMK-Overrides, Raum, technischer Elternteil, Leistung, Ports inkl. Anlegen, Zu-/Abgänge mit „+ Kabel zu …“, Attributzeilen, Duplizieren, „Als Vorlage merken“, Löschen mit Kaskadenhinweis), **Kabel** (ID-Vorschlag, Kabeltyp-Combobox aus Projektwerten + Freitext, Länge, Reserve, Rolle mit automatischer `supply`-Vorbelegung bei Gewerkswechsel, Ring-ID, Von/Nach, Ports, Löschen), **Ort** (Art, Code, Name, Elternteil, Inhaltslisten, „+ Gerät hier“, „Kind anlegen“, Löschen nur ohne Inhalt) und **Port** (ID, Richtung, Gerätetyp, Label, Symbol, BMK-Produkt, Klemme, Löschen).
+- **Projektwissen statt Kataloge:** Die Palette **+ Gerät** schlägt **„Wie im Projekt“** (Typ + Gewerk + Symbol aus vorhandenen Geräten nach Häufigkeit), **„Meine Vorlagen“** (Sitzung, „Als Vorlage merken“) und **„Nach Typ“** (Symbol aus ähnlichem Gerät, sonst leer) vor. Kabeltypen werden aus bereits verwendeten `cable_type`-Werten abgeleitet und bleiben frei editierbar; BMK-/Tag-Vorschauen entstehen aus Projekt- und Manifestdaten.
+- **Befunde-Panel:** Alle Validierungsbefunde mit Schwere, Code, Meldung und Pfad/Zeile. Befunde mit Objektbezug (`src/domain/suggestions.ts`: `resolveIssueTarget`) wählen beim Klick das Objekt im Inspector und fokussieren das betroffene Feld (`data-field`); modellbezogene Befunde erscheinen zusätzlich als Badge am Baumknoten. Befunde ohne Objektbezug führen in den Quelltext-Reiter.
+- **Quelltext-Reiter:** Der kanonische **CodeMirror-6-Editor** (lokal gebündelt) mit YAML/JSON-Umschalter, 300-ms-Live-Update, Gutter-Diagnostik, „Beispieldaten wiederherstellen“ und Formatwechsel bleibt als Expertenansicht erhalten. Ein ungültiger Entwurf blockiert die Workbench nicht: Das letzte gültige Projekt bleibt für Diagramm/Berichte aktiv, die Workbench zeigt den letzten gültigen Arbeitsstand mit Hinweisbanner, und der Entwurf bleibt im Reiter erhalten. Stufe A (kompaktes Autor-YAML) ist zurückgestellt.
+- **Nicht in Phase 1+2:** Diagramm-Einbettung mit „Verbinden“-Modus sowie Ring-/Ketten-Generatoren folgen in Phase 3.
+
+### M3 – Quelltext-Editor, Symbolbibliothek, Live-Auswertungen
+
+- **Quelltext-Editor (Ursprung M3, heute Reiter „Quelltext“):** **CodeMirror 6** (lokal gebündelt, keine Laufzeit-CDN) mit YAML-/JSON-Sprachmodus, `lintGutter` und Diagnostik aus den Validierungsbefunden. Der Format-Umschalter konvertiert den Quelltext (aus dem gültigen Entwurf bzw. letzten gültigen Projekt); die Live-Prüfung läuft debounct (300 ms) über `yaml` und den bestehenden Validator. Bei ungültigem Entwurf bleiben das **letzte gültige Projekt** und alle Auswertungen aktiv; Fehler erscheinen als Diagnostik im Editor und im Befunde-Panel. „Beispieldaten wiederherstellen“ setzt den Ursprungstand zurück. Änderungen gelten sitzungsweit (kein `localStorage`).
+- **Tabellenansicht:** Umschalter **Knoten / Kanten / Ports / Spaces** mit Live-Zeilenzahlen; Volltextfilter über alle Spalten (UND-Verknüpfung mehrerer Begriffe), sortierbare Spaltenköpfe (numerisch, stabil, fehlende Werte ans Ende). Knoten zeigen u. a. BMK, Tag, Typ, Raum-Pfad, Leistung, Ports und Symbol; Kanten Rolle, Ring, Schnittstelle, Kabeltyp, Länge und Reserve; Ports Gerätetyp, Klemme und Symbol; Spaces Art, Code, Pfad und Kinderzahl.
 - **Symbole (`#symbole`):** Alle IDs aus `manifest.json` und Projekt als Karten mit Statusfilter `Alle` / `ok` / `missing` / `unused`, Gewerkefilter und Suche. Vorschau in Gewerkefarben (`currentColor`) als geladenes Asset oder `TODO`-Platzhalter mit EN-81346-Kennbuchstabe. Zu `missing`-IDs (und projektbekannten neuen Symbolen) lässt sich eine lokale **SVG- oder PNG-Datei** zuordnen; die Karte zeigt sofort die Vorschau, das Diagramm nutzt das Symbol und der Status wechselt auf `ok`. Zuordnungen sind entfernbar; **`manifest.json` herunterladen** exportiert das effektive Manifest (deterministisch, validiert).
 - **Berichte (`#berichte`):** Gewerkefilter (`Alle Gewerke` oder einzeln) über fünf Register:
   - **Kabelliste:** Summe `length_m` netto und inkl. Reservezuschlag (`attrs.reserve_pct` je Kante, sonst 0 %), gruppiert nach Gewerk und Kabeltyp, mit Ring- und Schnittstellenkennzeichnung und Summenzeile.
@@ -126,9 +137,12 @@ Danach `http://localhost:8080/` öffnen. Die Seite lädt Beispieldaten und Symbo
 | Filter / Symbole / Kantenbeschriftung / Port-Details / Overlay / Kabel | Seitenleiste links |
 | Symbol ändern / zurücksetzen | Inspektor rechts (gilt nur für die Sitzung) |
 | Zum Dashboard und zurück | „Daten & Prüfung“ / „← Zurück zum Diagramm“ |
-| Quelltext bearbeiten | `#editor`: links tippen (Live-Update nach 300 ms), Format `YAML`/`JSON`, „Beispieldaten wiederherstellen“ |
-| Tabelle filtern / sortieren | `#editor`: Filterfeld rechts, Spaltenkopf anklicken (auf-/absteigend) |
-| Befunde ansehen | `#editor`: Register „Fehler“ oder „Befunde anzeigen“ |
+| Gerät / Raum / Kabel anlegen | `#editor`: Toolbar `+ Gerät` (Palette „Wie im Projekt“ / „Meine Vorlagen“ / „Nach Typ“), `+ Raum`, `+ Kabel` |
+| Objekt bearbeiten | `#editor`: Objekt in Baum, Tabelle oder Befund anklicken, rechts im Inspector ändern und speichern |
+| Rückgängig / Wiederholen | `#editor`: `↶` / `↷` in der Toolbar (oder `⌘/Ctrl+Z`, `⇧⌘/Ctrl+Z` außerhalb von Eingabefeldern) |
+| Quelltext bearbeiten | `#editor` → Reiter „Quelltext“: tippen (Live-Update nach 300 ms), Format `YAML`/`JSON`, „Beispieldaten wiederherstellen“ |
+| Tabelle filtern / sortieren | `#editor`: Register `Knoten` / `Kanten` / `Ports` / `Spaces`, Filterfeld und Spaltenkopf (auf-/absteigend) |
+| Befunde ansehen | `#editor`: Panel unten; Klick auf Befund wählt Objekt und fokussiert Feld, „Im Quelltext prüfen“ öffnet den Reiter |
 | Symbol zuordnen | `#symbole`: Karte → „SVG/PNG zuordnen“, danach „manifest.json herunterladen“ |
 | Bericht wählen | `#berichte`: Register Kabelliste / Leistungsbilanz / Stückliste / Missing Symbols / Qualitäts-Checks, Gewerkefilter rechts oben |
 
@@ -153,22 +167,24 @@ src/render/escape.ts         HTML-/Attribut-Escaping, Zahlenformatierung
 src/ui/diagram-app.ts        Diagramm-Shell: Zustand, Routing, Pan/Zoom, Events, Inspektor
 src/ui/diagram.css           Styling Diagramm (Gewerke, Ansichten, Karten, Chips)
 src/ui/dashboard.ts          Dashboard („Daten & Prüfung“)
-src/app-store.ts             Sitzungszustand (ProjectStore): Quelltext, letztes gültiges Projekt, Manifest-Uploads
+src/app-store.ts             Sitzungszustand (ProjectStore): Arbeitsmodell, letztes gültiges Projekt, Undo/Redo, Manifest-Uploads
+src/domain/model-commands.ts Reine Modell-Commands (Geräte, Kabel, Ports, Orte), Invarianten und ID-Vorschläge
+src/domain/suggestions.ts    Projektwissen (Geräte-/Kabel-Vorschläge) und Befund→Objekt/Feld-Zuordnung
 src/domain/reports.ts        M3-Auswertungen (Kabelliste, Leistungsbilanz, Stückliste, Missing Symbols, IDS-light)
 src/ui/app-nav.ts            Gemeinsame M3-Kopfzeile und Validierungs-Badge
-src/ui/editor-view.ts        CodeMirror-Editor, Fehlerliste, Tabellen-Ansicht
+src/ui/workbench-view.ts     Bearbeitungs-Workbench: Bäume, Tabellen, Inspector, Palette, Befunde, Quelltext-Reiter
 src/ui/table-model.ts        Tabellenmodell, Filter und Sortierung für Knoten/Kanten/Ports/Spaces
 src/ui/symbols-view.ts       Symbole-Tab (Status, Vorschau, Upload, Manifest-Download)
 src/ui/reports-view.ts       Berichte-Tab (fünf Register, Gewerkefilter)
-src/ui/m3.css                Styling M3-Ansichten
+src/ui/m3.css                Styling M3-Ansichten und Workbench
 src/main.ts                  Laden, Symbol-Preload, ProjectStore, Hash-Routing
-tests/                       Vitest-Unit-Tests (Domäne, Layout, Renderer, M3-Auswertungen, Store, Tabellen)
+tests/                       Vitest-Unit-Tests (Domäne, Layout, Renderer, M3-Auswertungen, Commands/Store, Tabellen)
 ```
 
 ## Tests
 
 ```bash
-npm test           # 13 Testdateien, 192 Tests
+npm test           # 14 Testdateien, 208 Tests
 npm run typecheck  # strikte TypeScript-Prüfung
 npm run build      # Produktionsbuild inkl. Kopie von public/symbols nach dist/symbols
 ```
@@ -198,16 +214,24 @@ Leistungsbilanz 36.000 W; Stückliste 215 Knoten / 26 Ports; Missing Symbols; ID
 inkl. synthetischer Sonderfälle und Manifest-Serialisierung), den `ProjectStore`
 (ungültiger Entwurf behält letztes gültiges Projekt, YAML↔JSON-Konvertierung,
 Beispieldaten wiederherstellen, Symbol-Upload/-Entfernung, Manifest-Export) sowie das
-Tabellenmodell (Filter, stabile Sortierung mit `null` am Ende, Spalten/Zeilen). Zusätzlich
+Tabellenmodell (Filter, stabile Sortierung mit `null` am Ende, Spalten/Zeilen). Dazu
+kommen Tests für die Workbench-Kernlogik: Modell-Commands inklusive ID-Mustern,
+Umbenennen mit Referenz-Nachführung, Gewerkwechsel-Kaskade, Kaskadenlöschung und
+Ortsinvarianten, Projektvorschläge (Geräte, Symbole, Kabeltypen) und Befundzuordnung
+sowie `ProjectStore`-Undo/Redo und ungültige Command-/Text-Entwürfe. Zusätzlich
 wurde in Chromium per Browser-Smoke über alle Routen, Ansichten, Layout-Umschalter
 (`Fläche 2D` / `Klassisch (ELK)`), Richtungssteuerung im ELK-Fallback, Overlay, Collapse,
 Ortsansicht mit Kabeln und das Dashboard geprüft – gegen Dev-Server und statisches
 `dist/` mit dem 40-Raum-Datensatz (23 Prüfungen, ohne Konsolenfehler/Exceptions).
-Ein zweiter M3-Browser-Smoke deckt `#editor` (Live-Update gültig/ungültig, Tabellenfilter
-und -sortierung, Formatwechsel, Beispieldaten wiederherstellen), `#symbole` (Statusfilter,
-simulierter SVG-Upload, Manifest-Export, Entfernen) und `#berichte` (alle fünf Register,
-Gewerkefilter, Kennzahlen, Qualitätschecks) sowie den Fallback auf `#technik/ELT` ab
-(42 Prüfungen, ebenfalls ohne Exceptions/Konsolenfehler).
+Ein zweiter M3-Browser-Smoke deckt `#symbole` (Statusfilter, simulierter SVG-Upload,
+Manifest-Export, Entfernen), `#berichte` (alle fünf Register, Gewerkefilter, Kennzahlen,
+Qualitätschecks) und den Fallback auf `#technik/ELT` ab (42 Prüfungen). Ein
+Workbench-Smoke prüft `#editor` mit 26 Prüfungen: Start im Arbeitsmodus mit Bäumen,
+Tabellen und Inspector, Raum-/Geräte-/Kabel-/Port-Anlage, Inspector-Speichern,
+abgelehnte Doppel-ID, Kabeltyp-Wiederverwendung, Tabellenfilter, Kaskadenlöschen mit
+Undo/Redo, Befund-Klick mit Feld-Fokus, Quelltext-Reiter (gültig, ungültig mit
+letztem gültigem Stand, Banner, Undo-Recovery), Formatwechsel und Wiederherstellen –
+ohne Exceptions oder Konsolenfehler.
 
 ## Hinweise
 
@@ -215,10 +239,14 @@ Gewerkefilter, Kennzahlen, Qualitätschecks) sowie den Fallback auf `#technik/EL
   sondern über einen lokalen Server.
 - Schema v2 ist ein direkter Schnitt ohne v1-Altimport: `spaces` ersetzen `BLDG`/`LEVEL`-Knoten
   und `location_id` ersetzt das frühere Freitextfeld `room`.
-- Editor-Änderungen und Symbol-Uploads gelten sitzungsweit (In-Memory im `ProjectStore`,
-  kein `localStorage`); dauerhafte Speicherung erfolgt über den Manifest-Download bzw. folgt
-  mit den M4-Exporten.
+- Workbench-Änderungen, Editor-Änderungen und Symbol-Uploads gelten sitzungsweit
+  (In-Memory im `ProjectStore`, kein `localStorage`); „Meine Vorlagen“ leben nur in der
+  aktuellen Sitzung. Dauerhafte Speicherung folgt mit den M4-Exporten.
+- Es gibt keine fest eingebauten Betriebsmittel- oder Kabel-Kataloge: Die einzige
+  kuratierte Quelle ist das Symbol-Manifest; Geräte-, Kabeltyp- und Namensvorschläge
+  werden aus dem aktuellen Projekt abgeleitet.
 - `norm_ref` in den Beispielsymbolen ist bewusst `null`: Es werden keine Normnummern erfunden;
   redaktionelle Verweise können später ergänzt werden.
-- Nächste Schritte laut Plan: M3.5 (datengetriebenes Bündel-/Kanalrouting) und M4
+- Nächste Schritte: Workbench-Phase 3 (Diagramm-Einbettung mit „Verbinden“-Modus,
+  Ring-/Ketten-Generatoren), M3.5 (datengetriebenes Bündel-/Kanalrouting) und M4
   (Exporte/Deployment).

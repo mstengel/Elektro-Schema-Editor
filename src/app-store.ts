@@ -1,13 +1,17 @@
 import { stringify as stringifyYaml } from 'yaml';
 import { getExpectedNodeClass, getExpectedPortClass } from './domain/en81346';
-import { parseProjectText, type SourceFormat } from './domain/parse';
+import type { SourceFormat } from './domain/parse';
 import { serializeManifest } from './domain/reports';
 import type {
   SymbolFormat,
   SymbolManifest,
 } from './domain/symbols';
-import type { System } from './domain/types';
-import { analyzeProjectText, type ProjectAnalysis } from './domain/validation';
+import type { Project, System } from './domain/types';
+import {
+  analyzeProjectText,
+  validateProject,
+  type ProjectAnalysis,
+} from './domain/validation';
 import {
   buildManifestIndex,
   createPngAssetFromBlob,
@@ -82,10 +86,33 @@ export function formatProjectSource(project: unknown, target: SourceFormat): str
   return stringifyYaml(project, { lineWidth: 0 });
 }
 
+const HISTORY_LIMIT = 100;
+
+interface HistoryEntry {
+  label: string;
+  project: Project;
+}
+
+const EMPTY_PROJECT: Project = {
+  meta: { project: 'Kein Projekt', version: '0.0', updated_at: '—' },
+  spaces: [],
+  nodes: [],
+  edges: [],
+};
+
+function cloneProject(project: Project): Project {
+  return structuredClone(project);
+}
+
+function sameProject(a: Project, b: Project): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /**
- * Sitzungsweiter Zustand der Anwendung: Quelltext (Editor), zuletzt gültiges
- * Projekt, Validierungsergebnis sowie lokale Symbol-Uploads. Alle Ansichten
- * (Diagramm, Editor, Symbole, Berichte, Dashboard) lesen aus diesem Store.
+ * Sitzungsweiter Zustand der Anwendung: modellzentrischer Kern (kanonisches
+ * Projekt als Wahrheit), Quelltext für den Expertenmodus, zuletzt gültiges
+ * Projekt, Validierungsergebnis, Undo/Redo sowie lokale Symbol-Uploads. Alle
+ * Ansichten (Diagramm, Workbench, Symbole, Berichte, Dashboard) lesen hier.
  */
 export class ProjectStore {
   readonly symbolStore: SymbolAssetStore;
@@ -96,13 +123,18 @@ export class ProjectStore {
   private readonly manifestError: string | null;
   private readonly uploads = new Map<string, LocalSymbolUpload>();
   private readonly listeners = new Set<() => void>();
+  private readonly undoStack: HistoryEntry[] = [];
+  private readonly redoStack: HistoryEntry[] = [];
 
   private sourceText: string;
   private sourceFormat: SourceFormat;
+  /** Arbeitsmodell (kann bei Command-Verletzungen auch ungültig sein). */
+  private currentModel: Project;
+  private modelAnalysis: ProjectAnalysis;
   private validAnalysis: ProjectAnalysis;
   private draftAnalysis: ProjectAnalysis;
-  private lastValidText: string;
-  private lastValidFormat: SourceFormat;
+  /** true, solange der Entwurf aus dem Textmodus stammt und (noch) ungültig ist. */
+  private textDraftActive = false;
 
   private effectiveManifest: SymbolManifest | null = null;
   private effectiveManifestIndex = new Map();
@@ -112,13 +144,13 @@ export class ProjectStore {
     this.originalFormat = options.format;
     this.sourceText = options.text;
     this.sourceFormat = options.format;
-    this.lastValidText = options.text;
-    this.lastValidFormat = options.format;
     this.baseManifest = options.baseManifest;
     this.manifestError = options.manifestError;
     this.symbolStore = options.symbolStore;
     this.validAnalysis = options.analysis;
     this.draftAnalysis = options.analysis;
+    this.modelAnalysis = options.analysis;
+    this.currentModel = cloneProject(options.analysis.project ?? EMPTY_PROJECT);
     this.rebuildEffectiveManifest(false);
   }
 
@@ -142,6 +174,37 @@ export class ProjectStore {
   /** Zuletzt gültiges Projekt (bleibt bei ungültigem Editor-Entwurf stehen). */
   get analysis(): ProjectAnalysis {
     return this.validAnalysis;
+  }
+
+  /** Aktuelles Arbeitsmodell der Workbench (auch bei ungültigen Befunden). */
+  get model(): Project {
+    return this.currentModel;
+  }
+
+  /** Validierung des Arbeitsmodells (unabhängig vom Textentwurf). */
+  get modelDraft(): ProjectAnalysis {
+    return this.modelAnalysis;
+  }
+
+  /** true, solange ein (ggf. ungültiger) Entwurf aus dem Quelltext-Editor vorliegt. */
+  get hasTextDraft(): boolean {
+    return this.textDraftActive;
+  }
+
+  get canUndo(): boolean {
+    return this.undoStack.length > 0;
+  }
+
+  get canRedo(): boolean {
+    return this.redoStack.length > 0;
+  }
+
+  get undoLabel(): string | null {
+    return this.undoStack[this.undoStack.length - 1]?.label ?? null;
+  }
+
+  get redoLabel(): string | null {
+    return this.redoStack[this.redoStack.length - 1]?.label ?? null;
   }
 
   /** Analyse des aktuellen Quelltexts inkl. Parse-/Validierungsfehlern. */
@@ -182,44 +245,145 @@ export class ProjectStore {
     return ids;
   }
 
-  private analyze(text: string, format: SourceFormat): ProjectAnalysis {
-    return analyzeProjectText(
-      text,
-      format,
-      this.effectiveManifest ? { manifest: this.effectiveManifest } : {},
-    );
+  private validationOptions(): { manifest?: SymbolManifest } {
+    return this.effectiveManifest ? { manifest: this.effectiveManifest } : {};
   }
 
-  /** Übernimmt einen neuen Quelltext (Editor) und aktualisiert die Analyse. */
+  private analyze(text: string, format: SourceFormat): ProjectAnalysis {
+    return analyzeProjectText(text, format, this.validationOptions());
+  }
+
+  private analyzeModel(project: Project): ProjectAnalysis {
+    return validateProject(project, this.validationOptions());
+  }
+
+  private pushUndo(label: string, project: Project): void {
+    this.undoStack.push({ label, project: cloneProject(project) });
+    if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
+    this.redoStack.length = 0;
+  }
+
+  /**
+   * Übernimmt einen neuen Quelltext (Experten-Editor) und aktualisiert die
+   * Analyse. Gültige Texte ersetzen das Modell (ein Undo-Schritt); ungültige
+   * bleiben als Entwurf stehen, das letzte gültige Projekt bleibt aktiv.
+   */
   updateSource(text: string, format: SourceFormat = this.sourceFormat): ProjectAnalysis {
     this.sourceText = text;
     this.sourceFormat = format;
     const draft = this.analyze(text, format);
     this.draftAnalysis = draft;
     if (draft.valid && draft.project) {
+      const nextModel = cloneProject(draft.project);
+      if (!sameProject(nextModel, this.currentModel)) {
+        this.pushUndo('Quelltext bearbeiten', this.currentModel);
+      }
+      this.currentModel = nextModel;
+      this.modelAnalysis = draft;
       this.validAnalysis = draft;
-      this.lastValidText = text;
-      this.lastValidFormat = format;
+      this.textDraftActive = false;
+    } else {
+      this.textDraftActive = true;
     }
     this.emit();
     return draft;
   }
 
+  /**
+   * Führt eine Modelländerung (Command) als Transaktion aus. Bei einem
+   * strukturellen Fehler (z. B. doppelte ID) bleibt das Modell unverändert.
+   * Semantische Befunde dürfen entstehen und werden als Befunde gemeldet.
+   */
+  applyModelChange(label: string, change: (project: Project) => Project): ProjectAnalysis {
+    const before = cloneProject(this.currentModel);
+    const next = change(cloneProject(this.currentModel));
+    const analysis = this.analyzeModel(next);
+    if (!sameProject(before, next)) {
+      this.pushUndo(label, before);
+      this.currentModel = next;
+      this.modelAnalysis = analysis;
+      this.textDraftActive = false;
+      this.sourceText = formatProjectSource(next, this.sourceFormat === 'json' ? 'json' : 'yaml');
+      if (analysis.valid && analysis.project) {
+        this.validAnalysis = analysis;
+      } else {
+        // Letztes gültiges Projekt aktiv lassen; die Workbench zeigt den Entwurf.
+        this.draftAnalysis = analysis;
+      }
+    }
+    this.draftAnalysis = analysis;
+    this.emit();
+    return analysis;
+  }
+
+  private restoreSnapshot(snapshot: Project): void {
+    const analysis = this.analyzeModel(snapshot);
+    this.currentModel = cloneProject(snapshot);
+    this.modelAnalysis = analysis;
+    this.draftAnalysis = analysis;
+    this.textDraftActive = false;
+    this.sourceText = formatProjectSource(snapshot, this.sourceFormat === 'json' ? 'json' : 'yaml');
+    if (analysis.valid && analysis.project) {
+      this.validAnalysis = analysis;
+    }
+  }
+
+  undo(): boolean {
+    const entry = this.undoStack.pop();
+    if (!entry) return false;
+    this.redoStack.push({ label: entry.label, project: cloneProject(this.currentModel) });
+    this.restoreSnapshot(entry.project);
+    this.emit();
+    return true;
+  }
+
+  redo(): boolean {
+    const entry = this.redoStack.pop();
+    if (!entry) return false;
+    this.undoStack.push({ label: entry.label, project: cloneProject(this.currentModel) });
+    this.restoreSnapshot(entry.project);
+    this.emit();
+    return true;
+  }
+
   /** Stellt den ursprünglich geladenen Beispieldatensatz wieder her. */
   restoreOriginal(): void {
-    this.updateSource(this.originalText, this.originalFormat);
+    const analysis = this.analyze(this.originalText, this.originalFormat);
+    this.sourceText = this.originalText;
+    this.sourceFormat = this.originalFormat;
+    this.draftAnalysis = analysis;
+    this.modelAnalysis = analysis;
+    this.textDraftActive = false;
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+    if (analysis.project) this.currentModel = cloneProject(analysis.project);
+    if (analysis.valid && analysis.project) this.validAnalysis = analysis;
+    this.emit();
   }
 
   /**
-   * Wandelt den aktuellen Quelltext in das Zielformat um. Ist der Entwurf
-   * nicht parsbar, wird der letzte gültige Stand umgewandelt.
+   * Wandelt den aktuellen Stand in das Zielformat um. Bevorzugt den gültigen
+   * Entwurf, sonst das letzte gültige Projekt. Beim Wechsel in den Textmodus
+   * wird das Modell kanonisch serialisiert.
    */
   convertFormat(target: SourceFormat): SourceFormat {
     if (target === this.sourceFormat) return target;
-    const parsed = parseProjectText(this.sourceText, this.sourceFormat);
-    const value = parsed.ok && parsed.value !== undefined ? parsed.value : (this.validAnalysis.project as unknown);
+    const value =
+      this.draftAnalysis.valid && this.draftAnalysis.project
+        ? this.draftAnalysis.project
+        : (this.validAnalysis.project ?? this.currentModel);
     const text = formatProjectSource(value, target);
-    this.updateSource(text, target);
+    this.sourceText = text;
+    this.sourceFormat = target;
+    const draft = this.analyze(text, target);
+    this.draftAnalysis = draft;
+    if (draft.valid && draft.project) {
+      this.currentModel = cloneProject(draft.project);
+      this.modelAnalysis = draft;
+      this.validAnalysis = draft;
+      this.textDraftActive = false;
+    }
+    this.emit();
     return target;
   }
 
@@ -257,14 +421,16 @@ export class ProjectStore {
     this.effectiveManifestIndex = buildManifestIndex(effective);
     if (!revalidate) return;
 
-    const draft = this.analyze(this.sourceText, this.sourceFormat);
+    const draft = this.textDraftActive
+      ? this.analyze(this.sourceText, this.sourceFormat)
+      : this.analyzeModel(this.model);
     this.draftAnalysis = draft;
+    if (!this.textDraftActive) this.modelAnalysis = draft;
     if (draft.valid && draft.project) {
       this.validAnalysis = draft;
-      this.lastValidText = this.sourceText;
-      this.lastValidFormat = this.sourceFormat;
-    } else {
-      this.validAnalysis = this.analyze(this.lastValidText, this.lastValidFormat);
+      if (!this.textDraftActive) {
+        this.currentModel = cloneProject(draft.project);
+      }
     }
     this.emit();
   }

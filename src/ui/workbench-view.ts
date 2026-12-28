@@ -1,0 +1,2231 @@
+import { json } from '@codemirror/lang-json';
+import { yaml } from '@codemirror/lang-yaml';
+import { lintGutter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
+import { Compartment, EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { basicSetup } from 'codemirror';
+import type { ProjectStore } from '../app-store';
+import { formatBmkTag, resolveNodeBmk } from '../domain/bmk';
+import { getExpectedNodeClass, getExpectedPortClass } from '../domain/en81346';
+import { buildNodeTree, buildSpaceTree, type ProjectTreeNode, type SpaceTreeNode } from '../domain/hierarchy';
+import { countBySeverity, type ValidationIssue } from '../domain/issues';
+import {
+  addEdge,
+  addNode,
+  addPort,
+  addSpace,
+  ModelCommandError,
+  nodeDeletionImpact,
+  removeEdge,
+  removeNode,
+  removePort,
+  removeSpace,
+  suggestEdgeId,
+  suggestNodeId,
+  suggestPortId,
+  suggestSpaceId,
+  updateEdge,
+  updateNode,
+  updatePort,
+  updateSpace,
+} from '../domain/model-commands';
+import type { SourceFormat } from '../domain/parse';
+import { buildSpaceIndex, spacePathLabel } from '../domain/spaces';
+import {
+  deriveDeviceSuggestions,
+  issueCountsByTarget,
+  mostCommonSymbolForType,
+  resolveIssueTarget,
+  suggestCableTypes,
+  suggestNames,
+  targetKey,
+  type SelectionTarget,
+} from '../domain/suggestions';
+import {
+  DISPLAY_SYSTEMS,
+  EDGE_ROLES,
+  NODE_TYPES,
+  PORT_DIRECTIONS,
+  SPACE_KINDS,
+  SYSTEMS,
+  type Bmk,
+  type Edge,
+  type EdgeRole,
+  type NodeType,
+  type Port,
+  type Project,
+  type ProjectNode,
+  type Space,
+  type SpaceKind,
+  type System,
+} from '../domain/types';
+import { escapeAttribute, escapeHtml } from '../render/escape';
+import { resolveSymbolDisplay } from '../render/symbols';
+import { renderSymbolSlot } from '../render/svg';
+import { projectInfoOf, renderTopbar, updateValidationBadge } from './app-nav';
+import {
+  buildProjectTables,
+  queryTable,
+  TABLE_LABELS,
+  TABLE_ORDER,
+  type TableId,
+  type TableModel,
+  type TableSortState,
+} from './table-model';
+
+const DEBOUNCE_MS = 300;
+
+type WorkMode = 'work' | 'source';
+type NavMode = 'spaces' | 'technique';
+type SidePanel = 'node-palette' | 'new-space' | 'new-edge' | null;
+
+interface SessionTemplate {
+  label: string;
+  type: NodeType;
+  system: System;
+  symbol?: string;
+  power_w?: number;
+  attrs?: Record<string, unknown>;
+  ports?: Port[];
+}
+
+interface WorkbenchState {
+  mode: WorkMode;
+  navMode: NavMode;
+  navQuery: string;
+  collapsed: Set<string>;
+  table: TableId;
+  tableQuery: string;
+  sort: Partial<Record<TableId, TableSortState | null>>;
+  selection: SelectionTarget | null;
+  panel: SidePanel;
+  newPortOpen: boolean;
+  myTemplates: SessionTemplate[];
+}
+
+const SPACE_KIND_LABELS: Record<SpaceKind, string> = {
+  building: 'Gebäude',
+  floor: 'Geschoss',
+  room: 'Raum',
+};
+
+const ROLE_LABELS: Record<EdgeRole, string> = {
+  power: 'power (Versorgung)',
+  data: 'data (Daten)',
+  supply: 'supply (Schnittstelle)',
+  other: 'other (sonstiges)',
+};
+
+function severityLabel(severity: ValidationIssue['severity']): string {
+  if (severity === 'error') return 'Fehler';
+  if (severity === 'warning') return 'Warnung';
+  return 'Hinweis';
+}
+
+function diagnosticsForIssues(issues: readonly ValidationIssue[], state: EditorState): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const issue of issues) {
+    if (!issue.line) continue;
+    const lineNumber = Math.min(Math.max(1, issue.line), state.doc.lines);
+    const line = state.doc.line(lineNumber);
+    const column = Math.min(Math.max(1, issue.column ?? 1), line.length + 1);
+    const from = Math.min(state.doc.length, line.from + column - 1);
+    const to = Math.min(state.doc.length, Math.max(from, line.to));
+    diagnostics.push({
+      from,
+      to,
+      severity: issue.severity === 'error' ? 'error' : issue.severity === 'warning' ? 'warning' : 'info',
+      message: `${issue.code}: ${issue.message}`,
+      source: issue.code,
+    });
+  }
+  return diagnostics;
+}
+
+function fieldValue(form: HTMLFormElement, name: string): string {
+  const element = form.elements.namedItem(name);
+  if (
+    element instanceof HTMLInputElement ||
+    element instanceof HTMLSelectElement ||
+    element instanceof HTMLTextAreaElement
+  ) {
+    return element.value.trim();
+  }
+  return '';
+}
+
+function fieldHtml(name: string, value: string, type = 'text'): string {
+  return `<input type="${type}" name="${name}" data-field="${name}" value="${escapeAttribute(value)}" autocomplete="off" />`;
+}
+
+function optionsHtml(
+  values: readonly string[],
+  current: string | undefined,
+  labels?: Record<string, string>,
+): string {
+  return values
+    .map(
+      (value) =>
+        `<option value="${escapeAttribute(value)}"${value === (current ?? '') ? ' selected' : ''}>${escapeHtml(labels?.[value] ?? value)}</option>`,
+    )
+    .join('');
+}
+
+/**
+ * Bearbeitungs-Workbench (Stufe A, Phase 1+2): modellzentrierter Navigator
+ * (Orte/Technik), Tabellen, Inspector-Formulare, Problems-Panel und der
+ * bisherige CodeMirror-Editor als Reiter „Quelltext“ für Experten.
+ */
+export function mountWorkbenchView(
+  root: HTMLElement,
+  options: { store: ProjectStore; system: System },
+): { dispose: () => void } {
+  const { store } = options;
+  const state: WorkbenchState = {
+    mode: 'work',
+    navMode: 'spaces',
+    navQuery: '',
+    collapsed: new Set(),
+    table: 'nodes',
+    tableQuery: '',
+    sort: { nodes: null, edges: null, ports: null, spaces: null },
+    selection: null,
+    panel: null,
+    newPortOpen: false,
+    myTemplates: [],
+  };
+
+  let tables: Record<TableId, TableModel> | null = null;
+  let tablesProject: Project | null = null;
+  let renderedProject: Project | null = null;
+  let renderedSelectionKey = '';
+  let renderedPanel: SidePanel = null;
+  let renderedNewPort = false;
+
+  root.innerHTML = `<div class="m3-app wb-app">
+    ${renderTopbar({
+      active: 'editor',
+      project: projectInfoOf(store.analysis),
+      analysis: store.draft,
+      system: options.system,
+      subtitle: 'Bearbeitungs-Workbench · Struktur, Inspector & Quelltext',
+    })}
+    <div class="wb-toolbar" id="wb-toolbar" role="toolbar" aria-label="Bearbeitungswerkzeuge">
+      <div class="wb-mode-switch m3-segmented" role="group" aria-label="Arbeitsmodus">
+        <button type="button" class="m3-seg-btn is-active" id="wb-mode-work" data-wb-mode="work">Arbeiten</button>
+        <button type="button" class="m3-seg-btn" id="wb-mode-source" data-wb-mode="source">Quelltext</button>
+      </div>
+      <span class="wb-toolbar-sep" aria-hidden="true"></span>
+      <button type="button" class="btn btn-small btn-primary" id="wb-add-node" data-action="open-palette">+ Gerät</button>
+      <button type="button" class="btn btn-small" id="wb-add-space" data-action="open-new-space">+ Raum</button>
+      <button type="button" class="btn btn-small" id="wb-add-edge" data-action="open-new-edge">+ Kabel</button>
+      <span class="wb-toolbar-sep" aria-hidden="true"></span>
+      <button type="button" class="btn btn-small" id="wb-undo" data-action="undo" disabled title="Rückgängig">↶</button>
+      <button type="button" class="btn btn-small" id="wb-redo" data-action="redo" disabled title="Wiederholen">↷</button>
+      <span class="wb-toolbar-status" id="wb-toolbar-status" aria-live="polite"></span>
+      <span class="wb-toast" id="wb-toast" role="status" aria-live="polite"></span>
+    </div>
+    <main class="wb-main">
+      <aside class="wb-nav" aria-label="Navigator">
+        <div class="wb-nav-head">
+          <div class="m3-segmented wb-nav-switch" role="group" aria-label="Navigationsbaum">
+            <button type="button" class="m3-seg-btn is-active" data-nav-mode="spaces">Orte</button>
+            <button type="button" class="m3-seg-btn" data-nav-mode="technique">Technik</button>
+          </div>
+        </div>
+        <div class="wb-nav-search">
+          <input type="search" id="wb-nav-search" placeholder="Suchen (ID, Name, Typ, Tag) …" autocomplete="off" aria-label="Navigator durchsuchen" />
+        </div>
+        <div class="wb-nav-body" id="wb-nav-body"></div>
+      </aside>
+
+      <section class="wb-context" aria-label="Kontext">
+        <div id="wb-work-pane" class="wb-work-pane">
+          <div class="wb-table-head">
+            <div class="m3-table-tabs" role="tablist" aria-label="Tabelle wählen" id="wb-table-tabs"></div>
+            <div class="m3-table-tools">
+              <input type="search" id="wb-table-filter" placeholder="Zeilen filtern (z. B. ELT, Raum, Typ) …" autocomplete="off" aria-label="Tabelle filtern" />
+              <span class="m3-table-count" id="wb-table-count"></span>
+            </div>
+          </div>
+          <div class="table-wrap wb-table-wrap">
+            <table class="m3-table m3-data-table">
+              <thead id="wb-table-thead"></thead>
+              <tbody id="wb-table-tbody"></tbody>
+            </table>
+          </div>
+          <p class="m3-hint wb-table-hint">Zeile anklicken, um das Objekt im Inspector zu bearbeiten. Spaltenköpfe sortieren, das Suchfeld filtert über alle Spalten.</p>
+        </div>
+
+        <div id="wb-source-pane" class="wb-source-pane" hidden>
+          <div class="editor-toolbar">
+            <div class="m3-segmented" role="group" aria-label="Quellformat">
+              <button type="button" class="m3-seg-btn" id="btn-editor-format-yaml" data-source-format="yaml">YAML</button>
+              <button type="button" class="m3-seg-btn" id="btn-editor-format-json" data-source-format="json">JSON</button>
+            </div>
+            <button type="button" class="btn btn-small" id="btn-editor-restore">Beispieldaten wiederherstellen</button>
+            <span class="editor-state" id="editor-state" aria-live="polite"></span>
+            <span class="editor-update-note" id="editor-update-note"></span>
+          </div>
+          <div class="editor-cm" id="wb-cm"></div>
+          <div class="editor-errorbar" id="wb-source-errorbar" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <aside class="wb-inspector" aria-label="Inspector">
+        <div id="wb-inspector-body"></div>
+      </aside>
+    </main>
+    <footer class="wb-problems" aria-label="Befunde">
+      <div class="wb-problems-head">
+        <strong>Befunde</strong>
+        <span id="wb-problems-summary" class="wb-problems-summary"></span>
+        <button type="button" class="btn btn-small" id="wb-open-source-issues" data-action="open-source">Im Quelltext prüfen</button>
+      </div>
+      <div id="wb-problems-list" class="wb-problems-list"></div>
+    </footer>
+    <div id="wb-datalists"></div>
+  </div>`;
+
+  const $ = <T extends Element>(selector: string): T | null => root.querySelector<T>(selector);
+  const toolbarEl = $<HTMLElement>('#wb-toolbar');
+  const navBody = $<HTMLElement>('#wb-nav-body');
+  const navSearch = $<HTMLInputElement>('#wb-nav-search');
+  const tableTabs = $<HTMLElement>('#wb-table-tabs');
+  const tableFilter = $<HTMLInputElement>('#wb-table-filter');
+  const tableCount = $<HTMLElement>('#wb-table-count');
+  const tableHead = $<HTMLElement>('#wb-table-thead');
+  const tableBody = $<HTMLElement>('#wb-table-tbody');
+  const inspectorBody = $<HTMLElement>('#wb-inspector-body');
+  const problemsSummary = $<HTMLElement>('#wb-problems-summary');
+  const problemsList = $<HTMLElement>('#wb-problems-list');
+  const workPane = $<HTMLElement>('#wb-work-pane');
+  const sourcePane = $<HTMLElement>('#wb-source-pane');
+  const sourceState = $<HTMLElement>('#editor-state');
+  const sourceNote = $<HTMLElement>('#editor-update-note');
+  const sourceErrorbar = $<HTMLElement>('#wb-source-errorbar');
+  const datalistsEl = $<HTMLElement>('#wb-datalists');
+  const toastEl = $<HTMLElement>('#wb-toast');
+  const badgeEl = $<HTMLElement>('#topbar-validation');
+  const cmHost = $<HTMLElement>('#wb-cm');
+
+  if (!navBody || !inspectorBody || !cmHost || !problemsList) {
+    return { dispose: () => undefined };
+  }
+
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+  function toast(kind: 'ok' | 'error', text: string): void {
+    if (!toastEl) return;
+    toastEl.textContent = text;
+    toastEl.className = `wb-toast is-visible ${kind === 'ok' ? 'is-ok' : 'is-error'}`;
+    if (toastTimer !== null) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastTimer = null;
+      if (toastEl) toastEl.className = 'wb-toast';
+    }, 4500);
+  }
+
+  function commandError(error: unknown): string {
+    if (error instanceof ModelCommandError) return error.message;
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  function runChange(label: string, change: (project: Project) => Project): boolean {
+    try {
+      store.applyModelChange(label, change);
+      toast('ok', `${label} ausgeführt.`);
+      return true;
+    } catch (error) {
+      toast('error', commandError(error));
+      return false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Quelltext-Editor (Expertenmodus, kanonisches YAML/JSON)
+
+  const language = new Compartment();
+  let currentFormat: SourceFormat = store.format;
+  let suppressChanges = false;
+  let sourcePending = false;
+  let sourceTimer: ReturnType<typeof setTimeout> | null = null;
+  let disposed = false;
+
+  const editorView: EditorView = new EditorView({
+    parent: cmHost,
+    state: EditorState.create({
+      doc: store.text,
+      extensions: [
+        basicSetup,
+        lintGutter(),
+        language.of(currentFormat === 'json' ? json() : yaml()),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged && !suppressChanges) handleDocChanged();
+        }),
+        EditorView.theme({
+          '&': { height: '100%' },
+          '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--font-mono)' },
+        }),
+      ],
+    }),
+  });
+
+  function updateEditorLanguage(): void {
+    editorView.dispatch({
+      effects: language.reconfigure(currentFormat === 'json' ? json() : yaml()),
+    });
+  }
+
+  function replaceDoc(text: string): void {
+    suppressChanges = true;
+    try {
+      editorView.dispatch({
+        changes: { from: 0, to: editorView.state.doc.length, insert: text },
+      });
+    } finally {
+      suppressChanges = false;
+    }
+  }
+
+  function handleDocChanged(): void {
+    sourcePending = true;
+    if (sourceNote) sourceNote.textContent = 'Änderung wird geprüft …';
+    if (sourceTimer !== null) clearTimeout(sourceTimer);
+    sourceTimer = setTimeout(() => {
+      sourceTimer = null;
+      flushSourcePending();
+    }, DEBOUNCE_MS);
+  }
+
+  function flushSourcePending(): void {
+    if (sourceTimer !== null) {
+      clearTimeout(sourceTimer);
+      sourceTimer = null;
+    }
+    if (!sourcePending || disposed) return;
+    sourcePending = false;
+    const text = editorView.state.doc.toString();
+    if (text === store.text && currentFormat === store.format) {
+      syncFromStore();
+      return;
+    }
+    store.updateSource(text, currentFormat);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Auswahl-Helfer
+
+  function selectionKey(selection: SelectionTarget | null = state.selection): string {
+    return selection ? targetKey(selection) : '';
+  }
+
+  function validateSelection(project: Project): void {
+    const sel = state.selection;
+    if (!sel) return;
+    if (sel.kind === 'node' && !project.nodes.some((node) => node.id === sel.id)) {
+      state.selection = null;
+    } else if (sel.kind === 'edge' && !project.edges.some((edge) => edge.id === sel.id)) {
+      state.selection = null;
+    } else if (sel.kind === 'space' && !project.spaces.some((space) => space.id === sel.id)) {
+      state.selection = null;
+    } else if (sel.kind === 'port') {
+      const node = project.nodes.find((entry) => entry.id === sel.nodeId);
+      if (!node) state.selection = null;
+      else if (!(node.ports ?? []).some((port) => port.id === sel.portId)) {
+        state.selection = { kind: 'node', id: node.id };
+      }
+    }
+  }
+
+  function selectTarget(selection: SelectionTarget | null, focusField?: string): void {
+    state.selection = selection;
+    state.panel = null;
+    state.newPortOpen = false;
+    paintNav();
+    paintTables();
+    paintInspector(true);
+    paintSelectionInProblems();
+    if (focusField) {
+      window.requestAnimationFrame(() => {
+        const el = inspectorBody?.querySelector<HTMLElement>(`[data-field="${focusField}"]`);
+        (el ?? inspectorBody?.querySelector<HTMLElement>('input, select, textarea, button'))?.focus();
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Navigator
+
+  function hasSpaceQuery(node: SpaceTreeNode, query: string, project: Project, bmks: ReturnType<typeof buildSpaceIndex>): boolean {
+    void bmks;
+    const own = [node.space.id, node.space.name, node.space.code ?? '', node.space.kind]
+      .join(' ')
+      .toLowerCase()
+      .includes(query);
+    if (own) return true;
+    const devices = project.nodes
+      .filter((candidate) => candidate.location_id === node.space.id)
+      .map((candidate) => [candidate.id, candidate.name ?? '', candidate.type, candidate.tag ?? ''].join(' '))
+      .join(' ')
+      .toLowerCase();
+    if (devices.includes(query)) return true;
+    return node.children.some((child) => hasSpaceQuery(child, query, project, bmks));
+  }
+
+  function spaceTreeHtml(project: Project, counts: Map<string, number>): string {
+    const query = state.navQuery.trim().toLowerCase();
+    const roots = buildSpaceTree(project.spaces);
+    const devicesBySpace = new Map<string, number>();
+    for (const node of project.nodes) {
+      devicesBySpace.set(node.location_id, (devicesBySpace.get(node.location_id) ?? 0) + 1);
+    }
+    const searchActive = query.length > 0;
+
+    const renderNode = (treeNode: SpaceTreeNode): string => {
+      if (searchActive && !hasSpaceQuery(treeNode, query, project, buildSpaceIndex(project.spaces))) return '';
+      const space = treeNode.space;
+      const childHtml = treeNode.children
+        .map((child) => renderNode(child))
+        .filter((html) => html.length > 0)
+        .join('');
+      const key = `s:${space.id}`;
+      const collapsed = !searchActive && state.collapsed.has(key);
+      const hasChildren = childHtml.length > 0;
+      const selected = state.selection?.kind === 'space' && state.selection.id === space.id;
+      const deviceCount = devicesBySpace.get(space.id) ?? 0;
+      const target = `${space.id}`;
+      const badge = counts.get(`space:${target}`) ?? 0;
+      const twist = hasChildren
+        ? `<button type="button" class="wb-twisty" data-toggle="${escapeAttribute(key)}" aria-label="${collapsed ? 'Aufklappen' : 'Zuklappen'}" aria-expanded="${!collapsed}">${collapsed ? '▸' : '▾'}</button>`
+        : '<span class="wb-twisty wb-twisty--empty" aria-hidden="true">·</span>';
+      return `<li class="wb-tree-item">
+        <div class="wb-tree-row${selected ? ' is-selected' : ''}" style="--depth:${treeNode.depth}">
+          ${twist}
+          <button type="button" class="wb-tree-label" data-select-space="${escapeAttribute(space.id)}" title="${escapeAttribute(spacePathLabel(space, buildSpaceIndex(project.spaces).byId) || space.name)}">
+            <span class="wb-kind-tag wb-kind-${space.kind}">${escapeHtml(SPACE_KIND_LABELS[space.kind])}</span>
+            <span class="wb-tree-id">${escapeHtml(space.id)}</span>
+            <span class="wb-tree-name">${escapeHtml(space.name)}</span>
+            ${deviceCount > 0 ? `<span class="wb-tree-count" title="${deviceCount} Geräte direkt in diesem Raum">${deviceCount}</span>` : ''}
+            ${badge > 0 ? `<span class="wb-issue-badge" title="${badge} Befund(e)">${badge}</span>` : ''}
+          </button>
+        </div>
+        ${hasChildren && !collapsed ? `<ul class="wb-tree-list">${childHtml}</ul>` : ''}
+      </li>`;
+    };
+
+    const html = roots.map((rootNode) => renderNode(rootNode)).join('');
+    return html || `<p class="wb-empty">${searchActive ? `Keine Orte für „${escapeHtml(state.navQuery)}“.` : 'Noch keine Räume vorhanden. Lege mit „+ Raum“ ein Gebäude an.'}</p>`;
+  }
+
+  function techniqueTreeHtml(project: Project, counts: Map<string, number>): string {
+    const query = state.navQuery.trim().toLowerCase();
+    const searchActive = query.length > 0;
+    const bmks = new Map<string, string>();
+    const spaceIndex = buildSpaceIndex(project.spaces);
+    void bmks;
+    void spaceIndex;
+
+    const hasMatch = (treeNode: ProjectTreeNode): boolean => {
+      const own = [
+        treeNode.node.id,
+        treeNode.node.name ?? '',
+        treeNode.node.type,
+        treeNode.node.system,
+        treeNode.node.tag ?? '',
+        treeNode.node.symbol ?? '',
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(query);
+      return own || treeNode.children.some((child) => hasMatch(child));
+    };
+
+    const renderNode = (treeNode: ProjectTreeNode): string => {
+      if (searchActive && !hasMatch(treeNode)) return '';
+      const node = treeNode.node;
+      const childHtml = treeNode.children
+        .map((child) => renderNode(child))
+        .filter((html) => html.length > 0)
+        .join('');
+      const key = `n:${node.id}`;
+      const collapsed = !searchActive && state.collapsed.has(key);
+      const hasChildren = childHtml.length > 0;
+      const selected =
+        (state.selection?.kind === 'node' && state.selection.id === node.id) ||
+        (state.selection?.kind === 'port' && state.selection.nodeId === node.id);
+      const badge = counts.get(`node:${node.id}`) ?? 0;
+      const twist = hasChildren
+        ? `<button type="button" class="wb-twisty" data-toggle="${escapeAttribute(key)}" aria-label="${collapsed ? 'Aufklappen' : 'Zuklappen'}" aria-expanded="${!collapsed}">${collapsed ? '▸' : '▾'}</button>`
+        : '<span class="wb-twisty wb-twisty--empty" aria-hidden="true">·</span>';
+      return `<li class="wb-tree-item">
+        <div class="wb-tree-row${selected ? ' is-selected' : ''}" style="--depth:${treeNode.depth}">
+          ${twist}
+          <button type="button" class="wb-tree-label" data-select-node="${escapeAttribute(node.id)}" title="${escapeAttribute(`${node.id} · ${node.type}${node.name ? ` · ${node.name}` : ''}`)}">
+            <span class="wb-type-tag">${escapeHtml(node.type)}</span>
+            <span class="wb-tree-id">${escapeHtml(node.id)}</span>
+            <span class="wb-tree-name">${escapeHtml(node.name ?? '')}</span>
+            ${badge > 0 ? `<span class="wb-issue-badge" title="${badge} Befund(e)">${badge}</span>` : ''}
+          </button>
+        </div>
+        ${hasChildren && !collapsed ? `<ul class="wb-tree-list">${childHtml}</ul>` : ''}
+      </li>`;
+    };
+
+    const groups = [...DISPLAY_SYSTEMS, 'COMMON' as const]
+      .map((system) => {
+        const roots = buildNodeTree(project, system);
+        const html = roots.map((rootNode) => renderNode(rootNode)).join('');
+        if (!html) return '';
+        return `<section class="wb-tree-group">
+          <div class="wb-tree-group-title"><span class="pill system-${system.toLowerCase()}">${escapeHtml(system)}</span></div>
+          <ul class="wb-tree-list">${html}</ul>
+        </section>`;
+      })
+      .join('');
+    return groups || `<p class="wb-empty">${searchActive ? `Keine Betriebsmittel für „${escapeHtml(state.navQuery)}“.` : 'Noch keine Betriebsmittel vorhanden. Lege mit „+ Gerät“ eines an.'}</p>`;
+  }
+
+  function paintNav(): void {
+    if (!navBody) return;
+    root.querySelectorAll<HTMLButtonElement>('[data-nav-mode]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.navMode === state.navMode);
+    });
+    const project = store.model;
+    const counts = issueCountsByTarget(store.draft.issues, project);
+    navBody.innerHTML =
+      state.navMode === 'spaces' ? spaceTreeHtml(project, counts) : techniqueTreeHtml(project, counts);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tabellen
+
+  function ensureTables(): Record<TableId, TableModel> {
+    const project = store.model;
+    if (!tables || tablesProject !== project) {
+      tables = buildProjectTables(project);
+      tablesProject = project;
+    }
+    return tables;
+  }
+
+  function rowMatchesSelection(table: TableId, rowId: string): boolean {
+    const sel = state.selection;
+    if (!sel) return false;
+    if (table === 'nodes') return sel.kind === 'node' && sel.id === rowId;
+    if (table === 'edges') return sel.kind === 'edge' && sel.id === rowId;
+    if (table === 'spaces') return sel.kind === 'space' && sel.id === rowId;
+    if (sel.kind !== 'port') return false;
+    return rowId.startsWith(`${sel.nodeId}:${sel.portId}:`);
+  }
+
+  function paintTableTabs(models: Record<TableId, TableModel>): void {
+    if (!tableTabs) return;
+    tableTabs.innerHTML = TABLE_ORDER.map((id) => {
+      const active = id === state.table;
+      const count = models[id].rows.length;
+      return `<button type="button" role="tab" class="m3-table-tab${active ? ' is-active' : ''}" data-table-tab="${id}" aria-selected="${active}">${escapeHtml(TABLE_LABELS[id])} <span class="m3-tab-count">${count}</span></button>`;
+    }).join('');
+  }
+
+  function paintTableBody(): void {
+    const models = ensureTables();
+    if (!tableHead || !tableBody) return;
+    const model = models[state.table];
+    const sort = state.sort[state.table] ?? null;
+    const { rows, total } = queryTable(model, state.tableQuery, sort);
+    if (tableFilter && tableFilter.value !== state.tableQuery) tableFilter.value = state.tableQuery;
+    if (tableCount) {
+      tableCount.textContent =
+        rows.length === total ? `${total} ${total === 1 ? 'Zeile' : 'Zeilen'}` : `${rows.length} von ${total} Zeilen`;
+    }
+    tableHead.innerHTML = `<tr>${model.columns
+      .map((column, index) => {
+        const active = sort?.key === column.key;
+        const indicator = active ? (sort?.dir === 'desc' ? '▾' : '▴') : '↕';
+        return `<th class="${column.numeric ? 'num' : ''}${active ? ' is-sorted' : ''}">
+          <button type="button" class="m3-sort-btn" data-sort-key="${escapeHtml(column.key)}" data-sort-column="${index}" title="Nach „${escapeHtml(column.label)}“ sortieren">${escapeHtml(column.label)} <span class="m3-sort-ind">${indicator}</span></button>
+        </th>`;
+      })
+      .join('')}</tr>`;
+    if (rows.length === 0) {
+      tableBody.innerHTML = `<tr><td class="m3-empty-cell" colspan="${model.columns.length}">Keine Zeilen für „${escapeHtml(state.tableQuery)}“.</td></tr>`;
+      return;
+    }
+    tableBody.innerHTML = rows
+      .map(
+        (row) =>
+          `<tr class="wb-data-row${rowMatchesSelection(state.table, row.id) ? ' is-selected' : ''}" data-row-kind="${state.table}" data-row-id="${escapeAttribute(row.id)}" tabindex="0">${row.cells
+            .map(
+              (cell, index) =>
+                `<td class="${model.columns[index]?.numeric ? 'num' : ''}${cell === '—' ? ' muted' : ''}">${escapeHtml(cell)}</td>`,
+            )
+            .join('')}</tr>`,
+      )
+      .join('');
+  }
+
+  function paintTables(): void {
+    const models = ensureTables();
+    paintTableTabs(models);
+    paintTableBody();
+  }
+
+  function parseRowSelection(kind: TableId, rowId: string): SelectionTarget | null {
+    if (kind === 'ports') {
+      const match = /^(.*):([^:]*):(\d+)$/.exec(rowId);
+      if (!match) return null;
+      return { kind: 'port', nodeId: match[1]!, portId: match[2]! };
+    }
+    if (kind === 'nodes') return { kind: 'node', id: rowId };
+    if (kind === 'edges') return { kind: 'edge', id: rowId };
+    return { kind: 'space', id: rowId };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Inspector: Bausteine
+
+  function fieldErrorHtml(field: string): string {
+    const sel = state.selection;
+    if (!sel) return '';
+    const key = targetKey(sel);
+    for (const issue of store.draft.issues) {
+      if (issue.severity === 'info') continue;
+      const target = resolveIssueTarget(issue, store.model);
+      if (!target || targetKey(target) !== key) continue;
+      if (!issue.path) continue;
+      if (issue.path.endsWith(`.${field}`) || issue.path.includes(`.${field}[`)) {
+        return `<div class="wb-field-error" title="${escapeAttribute(issue.code)}">${escapeHtml(issue.message)}</div>`;
+      }
+    }
+    return '';
+  }
+
+  function roomOptions(project: Project, current: string | undefined): string {
+    const index = buildSpaceIndex(project.spaces);
+    const rooms = [...index.byId.values()]
+      .filter((space) => space.kind === 'room')
+      .sort((a, b) => a.id.localeCompare(b.id));
+    return rooms
+      .map((space) => {
+        const path = spacePathLabel(space, index.byId) || space.name;
+        return `<option value="${escapeAttribute(space.id)}"${space.id === (current ?? '') ? ' selected' : ''}>${escapeHtml(`${space.id} · ${path}`)}</option>`;
+      })
+      .join('');
+  }
+
+  function nodeSelectHtml(
+    project: Project,
+    current: string | undefined,
+    options: { exclude?: string; system?: System; includeEmpty?: string } = {},
+  ): string {
+    const nodes = project.nodes
+      .filter((node) => node.id !== options.exclude)
+      .filter((node) => !options.system || node.system === options.system)
+      .slice()
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const empty = options.includeEmpty !== undefined
+      ? `<option value=""${!current ? ' selected' : ''}>${escapeHtml(options.includeEmpty)}</option>`
+      : '';
+    return `${empty}${nodes
+      .map((node) => {
+        const label = `${node.id} · ${node.name ?? node.type} (${node.system})`;
+        return `<option value="${escapeAttribute(node.id)}"${node.id === current ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+      })
+      .join('')}`;
+  }
+
+  function portSelectHtml(node: ProjectNode | undefined, current: string | undefined): string {
+    const ports = node?.ports ?? [];
+    return `<option value="">— kein Port —</option>${ports
+      .map(
+        (port) =>
+          `<option value="${escapeAttribute(port.id)}"${port.id === current ? ' selected' : ''}>${escapeHtml(`${port.id} · ${port.label || port.device_type}`)}</option>`,
+      )
+      .join('')}`;
+  }
+
+  function symbolPreviewHtml(symbolId: string | undefined, system: System, type?: NodeType): string {
+    const expected = type ? getExpectedNodeClass(type) : null;
+    const display = resolveSymbolDisplay(
+      {
+        symbolId: symbolId ?? null,
+        expectedClass: expected,
+        fallbackLabel: symbolId?.trim() ? symbolId : 'Kein Symbol',
+      },
+      store.manifestIndex,
+      store.symbolStore,
+    );
+    const entry = symbolId ? store.manifestIndex.get(symbolId) : undefined;
+    const statusText = !symbolId
+      ? 'Kein Symbol zugeordnet'
+      : entry
+        ? `${entry.label} · ${entry.system} · EN 81346 -${entry.en81346_class} · ${entry.status === 'missing' ? 'Datei fehlt (Platzhalter)' : 'vorhanden'}`
+        : 'Nicht im Manifest – Platzhalter, im Tab „Symbole“ zuordenbar';
+    return `<div class="wb-symbol-preview-wrap">
+      <svg class="wb-symbol-preview sys-${escapeAttribute(system)}" viewBox="0 0 64 64" role="img" aria-label="Symbolvorschau">${renderSymbolSlot(display, 2, 2, 60)}</svg>
+      <div class="wb-symbol-meta">
+        <span class="wb-symbol-status">${escapeHtml(statusText)}</span>
+        <span class="wb-field-hint">Symbol-Katalog: Manifest + im Projekt verwendete Symbole. Fehlende Dateien im Tab „Symbole“ hochladen.</span>
+      </div>
+    </div>`;
+  }
+
+  function attrsRowsHtml(attrs: Record<string, unknown> | undefined): string {
+    const entries = Object.entries(attrs ?? {});
+    const rows = entries.length > 0 ? [...entries, [null, null] as const] : [];
+    const renderRow = (key: unknown, value: unknown, index: number): string => {
+      const text = typeof value === 'string' ? value : value === undefined || value === null ? '' : JSON.stringify(value);
+      return `<div class="wb-attr-row">
+        <input type="text" data-attr-key="${index}" placeholder="Schlüssel" value="${escapeAttribute(typeof key === 'string' ? key : '')}" aria-label="Attribut-Schlüssel" />
+        <input type="text" data-attr-value="${index}" placeholder="Freitext / Wert" value="${escapeAttribute(text)}" aria-label="Attribut-Wert" />
+      </div>`;
+    };
+    return `<div class="wb-attr-rows" id="wb-attr-rows">
+      ${rows.map(([key, value], index) => renderRow(key, value, index)).join('')}
+    </div>
+    <button type="button" class="btn btn-small" data-action="add-attr-row">+ Attributzeile</button>`;
+  }
+
+  function attrsFromForm(form: HTMLFormElement): Record<string, unknown> | undefined {
+    const keys = [...form.querySelectorAll<HTMLInputElement>('[data-attr-key]')];
+    const values = [...form.querySelectorAll<HTMLInputElement>('[data-attr-value]')];
+    const result: Record<string, unknown> = {};
+    keys.forEach((keyInput, index) => {
+      const key = keyInput.value.trim();
+      if (!key) return;
+      result[key] = values[index]?.value.trim() ?? '';
+    });
+    return Object.keys(result).length > 0 ? result : undefined;
+  }
+
+  function sectionHtml(title: string, body: string, open = true): string {
+    return `<details class="wb-section"${open ? ' open' : ''}>
+      <summary>${escapeHtml(title)}</summary>
+      <div class="wb-section-body">${body}</div>
+    </details>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Inspector: Knoten
+
+  function nodeFormHtml(project: Project, node: ProjectNode): string {
+    const spaceIndex = buildSpaceIndex(project.spaces);
+    const resolved = resolveNodeBmk(node, spaceIndex.byId.get(node.location_id));
+    const bmk = node.bmk ?? {};
+    const ports = node.ports ?? [];
+    const outgoing = project.edges.filter((edge) => edge.from === node.id);
+    const incoming = project.edges.filter((edge) => edge.to === node.id);
+    const impact = nodeDeletionImpact(project, node.id);
+    const selectedPortId = state.selection?.kind === 'port' ? state.selection.portId : null;
+
+    const portRows = ports
+      .map(
+        (port) => `<li class="wb-link-row${selectedPortId === port.id ? ' is-selected' : ''}">
+          <button type="button" class="wb-link-btn" data-action="select-port" data-node-id="${escapeAttribute(node.id)}" data-port-id="${escapeAttribute(port.id)}">
+            <span class="mono">${escapeHtml(port.id)}</span>
+            <span>${escapeHtml(port.label || port.device_type)}</span>
+            <span class="muted">${escapeHtml(port.direction)} · ${escapeHtml(port.device_type)}</span>
+          </button>
+        </li>`,
+      )
+      .join('');
+    const edgeRow = (edge: Edge, direction: 'out' | 'in'): string => {
+      const other = direction === 'out' ? edge.to : edge.from;
+      return `<li class="wb-link-row">
+        <button type="button" class="wb-link-btn" data-action="select-edge" data-id="${escapeAttribute(edge.id)}">
+          <span class="mono">${escapeHtml(edge.id)}</span>
+          <span>${direction === 'out' ? '→' : '←'} ${escapeHtml(other)}</span>
+          <span class="muted">${escapeHtml(edge.cable_type)} · ${escapeHtml(String(edge.length_m))} m</span>
+        </button>
+      </li>`;
+    };
+
+    const newPortForm = state.newPortOpen
+      ? `<div class="wb-mini-form" data-mini-form="new-port" data-node-id="${escapeAttribute(node.id)}">
+          <div class="wb-mini-form-title">Neuer Port</div>
+          <div class="wb-grid-2">
+            <label class="wb-field"><span>Port-ID <em>Bezeichner</em></span><input type="text" name="id" value="${escapeAttribute(suggestPortId(node))}" data-field="new-port-id" autocomplete="off" /></label>
+            <label class="wb-field"><span>Richtung</span><select name="direction">${optionsHtml(PORT_DIRECTIONS, 'out')}</select></label>
+            <label class="wb-field"><span>Gerätetyp <em>Katalog/Enum</em></span><input type="text" name="device_type" value="MCB" autocomplete="off" /></label>
+            <label class="wb-field"><span>Label</span><input type="text" name="label" placeholder="z. B. Abgang 6" autocomplete="off" /></label>
+            <label class="wb-field"><span>Symbol (optional)</span><input type="text" name="symbol" list="wb-symbol-options" autocomplete="off" /></label>
+            <label class="wb-field"><span>Klemme <em>Freitext</em></span><input type="text" name="terminal" placeholder="z. B. X1:1-2" autocomplete="off" /></label>
+          </div>
+          <div class="wb-form-actions">
+            <button type="button" class="btn btn-small btn-primary" data-action="submit-new-port">Port anlegen</button>
+            <button type="button" class="btn btn-small" data-action="cancel-new-port">Abbrechen</button>
+          </div>
+        </div>`
+      : '';
+
+    const parentOptions = nodeSelectHtml(project, node.parent_id, {
+      exclude: node.id,
+      system: node.system,
+      includeEmpty: '— kein technischer Elternteil (Wurzel) —',
+    });
+    const descendants = new Set<string>();
+    {
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const candidate of project.nodes) {
+          if (candidate.parent_id && (candidate.parent_id === node.id || descendants.has(candidate.parent_id)) && !descendants.has(candidate.id)) {
+            descendants.add(candidate.id);
+            changed = true;
+          }
+        }
+      }
+    }
+
+    return `<div class="wb-inspector-head">
+        <div><span class="wb-eyebrow">Betriebsmittel</span><h2>${escapeHtml(node.id)}</h2></div>
+        <span class="pill system-${node.system.toLowerCase()}">${escapeHtml(node.system)}</span>
+      </div>
+      <form class="wb-form" data-form="node" data-node-id="${escapeAttribute(node.id)}">
+        ${sectionHtml(
+          'Identität',
+          `<label class="wb-field"><span>ID <em>Bezeichner · strukturdefinierend · eindeutig</em></span>${fieldHtml('id', node.id)}${fieldErrorHtml('id')}<span class="wb-field-hint">Umbenennen zieht alle Referenzen (Kinder, Kabel) automatisch nach.</span></label>
+           <label class="wb-field"><span>Name <em>Freitext</em></span><input type="text" name="name" data-field="name" list="wb-name-options" value="${escapeAttribute(node.name ?? '')}" autocomplete="off" />${fieldErrorHtml('name')}</label>
+           <div class="wb-grid-2">
+             <label class="wb-field"><span>Typ <em>Schema-Auswahl</em></span><select name="type" data-field="type">${optionsHtml(NODE_TYPES, node.type)}</select>${fieldErrorHtml('type')}</label>
+             <label class="wb-field"><span>Gewerk <em>Schema-Auswahl</em></span><select name="system" data-field="system">${optionsHtml(SYSTEMS, node.system)}</select>${fieldErrorHtml('system')}</label>
+           </div>
+           <label class="wb-field"><span>Symbol <em>Katalog (Manifest)</em></span><input type="text" name="symbol" data-field="symbol" list="wb-symbol-options" value="${escapeAttribute(node.symbol ?? '')}" placeholder="Symbol-ID, z. B. elt.socket" autocomplete="off" />${fieldErrorHtml('symbol')}</label>
+           <div id="wb-symbol-preview-slot">${symbolPreviewHtml(node.symbol, node.system, node.type)}</div>
+           <label class="wb-field"><span>Tag <em>abgeleitet oder eigener Wert (Freitext)</em></span>${fieldHtml('tag', node.tag ?? '')}${fieldErrorHtml('tag')}<span class="wb-field-hint">Abgeleitet: <code>${escapeHtml(resolved.tagSource === 'explicit' ? resolved.tag : formatBmkTag(resolved.bmk))}</code> · BMK: <code>${escapeHtml(formatBmkTag(resolved.bmk))}</code></span></label>
+           <details class="wb-subdetails"><summary>BMK überschreiben (optional)</summary>
+             <div class="wb-grid-3">
+               <label class="wb-field"><span>Funktion</span><input type="text" name="bmk_function" value="${escapeAttribute(bmk.function ?? '')}" placeholder="${escapeAttribute(resolved.bmk.function)}" autocomplete="off" /></label>
+               <label class="wb-field"><span>Ort</span><input type="text" name="bmk_location" value="${escapeAttribute(bmk.location ?? '')}" placeholder="${escapeAttribute(resolved.bmk.location)}" autocomplete="off" /></label>
+               <label class="wb-field"><span>Produkt</span><input type="text" name="bmk_product" value="${escapeAttribute(bmk.product ?? '')}" placeholder="${escapeAttribute(resolved.bmk.product)}" autocomplete="off" /></label>
+             </div>
+           </details>`,
+        )}
+        ${sectionHtml(
+          'Einordnung',
+          `<label class="wb-field"><span>Raum <em>Referenz auf Ortsbaum</em></span><select name="location_id" data-field="location_id">${roomOptions(project, node.location_id)}</select>${fieldErrorHtml('location_id')}</label>
+           <label class="wb-field"><span>Technischer Elternteil <em>Referenz · gleiches Gewerk</em></span><select name="parent_id" data-field="parent_id">${parentOptions}</select>${fieldErrorHtml('parent_id')}</label>
+           <button type="button" class="btn btn-small" data-action="select-space" data-id="${escapeAttribute(node.location_id)}">Raum im Ortsbaum zeigen</button>`,
+        )}
+        ${sectionHtml(
+          'Technik & Ports',
+          `<label class="wb-field"><span>Leistung (W) <em>Zahl, optional</em></span><input type="number" name="power_w" data-field="power_w" min="0" step="any" value="${node.power_w ?? ''}" />${fieldErrorHtml('power_w')}</label>
+           <div class="wb-sublist-head"><strong>Ports <span class="muted">(${ports.length})</span></strong><button type="button" class="btn btn-small" data-action="toggle-new-port">${state.newPortOpen ? 'Schließen' : '+ Port'}</button></div>
+           ${ports.length > 0 ? `<ul class="wb-link-list">${portRows}</ul>` : '<p class="wb-empty-inline">Keine Ports definiert.</p>'}
+           ${newPortForm}`,
+        )}
+        ${sectionHtml(
+          'Verbindungen',
+          `<div class="wb-sublist-head"><strong>Abgehend <span class="muted">(${outgoing.length})</span></strong><button type="button" class="btn btn-small" data-action="new-edge-from-node" data-id="${escapeAttribute(node.id)}">+ Kabel zu …</button></div>
+           ${outgoing.length > 0 ? `<ul class="wb-link-list">${outgoing.map((edge) => edgeRow(edge, 'out')).join('')}</ul>` : '<p class="wb-empty-inline">Keine abgehenden Kabel.</p>'}
+           <div class="wb-sublist-head"><strong>Ankommend <span class="muted">(${incoming.length})</span></strong></div>
+           ${incoming.length > 0 ? `<ul class="wb-link-list">${incoming.map((edge) => edgeRow(edge, 'in')).join('')}</ul>` : '<p class="wb-empty-inline">Keine ankommenden Kabel.</p>'}`,
+        )}
+        ${sectionHtml(
+          'Zusatzattribute & Notizen',
+          `<p class="wb-field-hint">Freie Schlüssel-Wert-Paare – nicht schema-relevant, aber in Export und Diagramm verfügbar.</p>${attrsRowsHtml(node.attrs)}`,
+          false,
+        )}
+        <div class="wb-form-actions wb-form-actions--sticky">
+          <button type="submit" class="btn btn-primary" id="wb-node-save">Änderungen speichern</button>
+          <button type="button" class="btn" data-action="duplicate-node">Duplizieren</button>
+          <button type="button" class="btn" data-action="remember-template">Als Vorlage merken</button>
+          <button type="button" class="btn btn-danger" data-action="delete-node"${descendants.size > 0 || impact.edgeIds.length > 0 ? ` title="Löscht ${descendants.size} Kind(er) und ${impact.edgeIds.length} Kabel mit – per Undo widerrufbar"` : ''}>Löschen${descendants.size > 0 || impact.edgeIds.length > 0 ? ` (${descendants.size + 1} Knoten, ${impact.edgeIds.length} Kabel)` : ''}</button>
+        </div>
+      </form>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Inspector: Kante
+
+  function edgeFormHtml(project: Project, edge: Edge | null, presetFrom?: string): string {
+    const fromId = edge?.from ?? presetFrom ?? '';
+    const fromNode = project.nodes.find((node) => node.id === fromId);
+    const toNode = project.nodes.find((node) => node.id === (edge?.to ?? ''));
+    const suggestedId = edge?.id ?? suggestEdgeId(project);
+    const reserve = edge?.attrs?.reserve_pct;
+    const reserveText = typeof reserve === 'number' ? String(reserve) : '';
+    const defaultRole =
+      edge?.role ??
+      (fromNode && toNode ? (fromNode.system !== toNode.system ? 'supply' : 'power') : 'power');
+    const roleOptions = EDGE_ROLES.map(
+      (role) =>
+        `<option value="${role}"${role === defaultRole ? ' selected' : ''}>${escapeHtml(ROLE_LABELS[role])}</option>`,
+    ).join('');
+    const fromLabel = fromNode ? `${fromNode.id} · ${fromNode.system}` : '— wählen —';
+
+    return `<div class="wb-inspector-head">
+        <div><span class="wb-eyebrow">${edge ? 'Leitung / Kante' : 'Neue Leitung'}</span><h2>${escapeHtml(edge ? edge.id : 'Kabel anlegen')}</h2></div>
+        ${edge ? `<span class="pill system-${edge.system.toLowerCase()}">${escapeHtml(edge.system)}</span>` : ''}
+      </div>
+      <form class="wb-form" data-form="edge" data-edge-id="${escapeAttribute(edge?.id ?? '')}">
+        ${sectionHtml(
+          'Identität',
+          `<label class="wb-field"><span>ID <em>Bezeichner · automatisch fortlaufend, editierbar</em></span>${fieldHtml('id', suggestedId)}${fieldErrorHtml('id')}</label>
+           <label class="wb-field"><span>Kabeltyp <em>Projektvorschläge + Freitext</em></span><input type="text" name="cable_type" data-field="cable_type" list="wb-cable-options" value="${escapeAttribute(edge?.cable_type ?? '')}" placeholder="z. B. NYM-J 3x1,5" autocomplete="off" />${fieldErrorHtml('cable_type')}<span class="wb-field-hint">Vorschläge stammen aus bereits verwendeten Kabeltypen dieses Projekts.</span></label>
+           <div class="wb-grid-2">
+             <label class="wb-field"><span>Länge (m) <em>Zahl ≥ 0</em></span><input type="number" name="length_m" data-field="length_m" min="0" step="any" value="${edge?.length_m ?? ''}" />${fieldErrorHtml('length_m')}</label>
+             <label class="wb-field"><span>Reserve (%) <em>Zahl, optional</em></span><input type="number" name="reserve_pct" min="0" step="any" value="${escapeAttribute(reserveText)}" /></label>
+           </div>
+           <div class="wb-grid-2">
+             <label class="wb-field"><span>Rolle <em>Schema-Auswahl</em></span><select name="role" data-field="role">${roleOptions}</select>${fieldErrorHtml('role')}</label>
+             <label class="wb-field"><span>Ring-ID <em>Freitext, optional</em></span>${fieldHtml('ring_id', edge?.ring_id ?? '')}${fieldErrorHtml('ring_id')}</label>
+           </div>
+           <label class="wb-field"><span>Tag <em>Freitext, optional</em></span>${fieldHtml('tag', edge?.tag ?? '')}${fieldErrorHtml('tag')}</label>`,
+        )}
+        ${sectionHtml(
+          'Verbindung',
+          `<div class="wb-grid-2">
+             <label class="wb-field"><span>Von <em>Referenz auf Betriebsmittel</em></span><select name="from" data-field="from">${nodeSelectHtml(project, fromId, { includeEmpty: '— Quellknoten wählen —' })}</select>${fieldErrorHtml('from')}</label>
+             <label class="wb-field"><span>Nach <em>Referenz auf Betriebsmittel</em></span><select name="to" data-field="to">${nodeSelectHtml(project, edge?.to, { includeEmpty: '— Zielknoten wählen —' })}</select>${fieldErrorHtml('to')}</label>
+           </div>
+           <div class="wb-grid-2">
+             <label class="wb-field"><span>Port von <em>Referenz</em></span><select name="from_port">${portSelectHtml(fromNode, edge?.from_port)}</select>${fieldErrorHtml('from_port')}</label>
+             <label class="wb-field"><span>Port nach <em>Referenz</em></span><select name="to_port">${portSelectHtml(toNode, edge?.to_port)}</select>${fieldErrorHtml('to_port')}</label>
+           </div>
+           <p class="wb-field-hint" id="wb-edge-hint">Das Gewerk der Kante wird vom Quellknoten übernommen (<strong>${escapeHtml(fromLabel)}</strong>). ${fromNode && toNode && fromNode.system !== toNode.system ? 'Gewerkswechsel → Rolle <code>supply</code> (Schnittstelle).' : ''}</p>`,
+        )}
+        <div class="wb-form-actions wb-form-actions--sticky">
+          <button type="submit" class="btn btn-primary" id="wb-edge-save">${edge ? 'Änderungen speichern' : 'Kabel anlegen'}</button>
+          ${edge ? `<button type="button" class="btn btn-danger" data-action="delete-edge">Kabel löschen</button>` : '<button type="button" class="btn" data-action="close-panel">Abbrechen</button>'}
+        </div>
+      </form>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Inspector: Port
+
+  function portFormHtml(node: ProjectNode, port: Port): string {
+    const terminal = port.attrs?.terminal;
+    const terminalText = typeof terminal === 'string' || typeof terminal === 'number' ? String(terminal) : '';
+    return `<div class="wb-inspector-head">
+        <div><span class="wb-eyebrow">Port von ${escapeHtml(node.id)}</span><h2>${escapeHtml(port.id)}</h2></div>
+        <span class="pill system-${node.system.toLowerCase()}">${escapeHtml(node.system)}</span>
+      </div>
+      <form class="wb-form" data-form="port" data-node-id="${escapeAttribute(node.id)}" data-port-id="${escapeAttribute(port.id)}">
+        ${sectionHtml(
+          'Port',
+          `<label class="wb-field"><span>Port-ID <em>Bezeichner · eindeutig am Knoten</em></span>${fieldHtml('id', port.id)}${fieldErrorHtml('id')}</label>
+           <div class="wb-grid-2">
+             <label class="wb-field"><span>Richtung <em>Schema-Auswahl</em></span><select name="direction" data-field="direction">${optionsHtml(PORT_DIRECTIONS, port.direction)}</select>${fieldErrorHtml('direction')}</label>
+             <label class="wb-field"><span>Gerätetyp <em>Katalog/Enum</em></span>${fieldHtml('device_type', port.device_type)}${fieldErrorHtml('device_type')}</label>
+           </div>
+           <label class="wb-field"><span>Label <em>Freitext</em></span>${fieldHtml('label', port.label)}${fieldErrorHtml('label')}</label>
+           <label class="wb-field"><span>Symbol (optional) <em>Katalog (Manifest)</em></span><input type="text" name="symbol" data-field="symbol" list="wb-symbol-options" value="${escapeAttribute(port.symbol ?? '')}" autocomplete="off" />${fieldErrorHtml('symbol')}</label>
+           <div id="wb-symbol-preview-slot">${symbolPreviewHtml(port.symbol, node.system)}</div>
+           <label class="wb-field"><span>BMK-Produkt (optional) <em>Freitext</em></span>${fieldHtml('bmk_product', port.bmk_product ?? '')}</label>
+           <label class="wb-field"><span>Klemme <em>Freitext</em></span>${fieldHtml('terminal', terminalText)}</label>
+           <p class="wb-field-hint">Erwartete EN-81346-Klasse für <code>${escapeHtml(port.device_type)}</code>: ${escapeHtml(getExpectedPortClass(port.device_type) ?? '—')}.</p>`,
+        )}
+        <div class="wb-form-actions wb-form-actions--sticky">
+          <button type="submit" class="btn btn-primary" id="wb-port-save">Änderungen speichern</button>
+          <button type="button" class="btn" data-action="select-node" data-id="${escapeAttribute(node.id)}">← Zum Gerät</button>
+          <button type="button" class="btn btn-danger" data-action="delete-port">Port löschen</button>
+        </div>
+      </form>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Inspector: Raum
+
+  function spaceOptionsForParent(project: Project, kind: SpaceKind, current: string | undefined, excludeId?: string): string {
+    if (kind === 'building') return '<option value="">— Gebäude hat keinen Elternteil —</option>';
+    const parentKind = kind === 'floor' ? 'building' : 'floor';
+    const parents = project.spaces
+      .filter((space) => space.kind === parentKind && space.id !== excludeId)
+      .sort((a, b) => a.id.localeCompare(b.id));
+    return `<option value=""${!current ? ' selected' : ''}>— ${parentKind === 'building' ? 'Gebäude' : 'Geschoss'} wählen —</option>${parents
+      .map(
+        (space) =>
+          `<option value="${escapeAttribute(space.id)}"${space.id === current ? ' selected' : ''}>${escapeHtml(`${space.id} · ${space.name}`)}</option>`,
+      )
+      .join('')}`;
+  }
+
+  function spaceFormHtml(project: Project, space: Space | null, presetKind?: SpaceKind, presetParent?: string): string {
+    const kind: SpaceKind = space?.kind ?? presetKind ?? 'room';
+    const parentId = space?.parent_id ?? (presetParent && presetKind === kind ? presetParent : undefined);
+    const suggestedId = space?.id ?? suggestSpaceId(project, kind);
+    const devices = space ? project.nodes.filter((node) => node.location_id === space.id) : [];
+    const children = space ? project.spaces.filter((candidate) => candidate.parent_id === space.id) : [];
+    return `<div class="wb-inspector-head">
+        <div><span class="wb-eyebrow">${space ? SPACE_KIND_LABELS[space.kind] : 'Neuer Ort'}</span><h2>${escapeHtml(space ? space.id : 'Ort anlegen')}</h2></div>
+        ${space ? `<span class="wb-kind-tag wb-kind-${space.kind}">${escapeHtml(SPACE_KIND_LABELS[space.kind])}</span>` : ''}
+      </div>
+      <form class="wb-form" data-form="space" data-space-id="${escapeAttribute(space?.id ?? '')}">
+        ${sectionHtml(
+          'Ort',
+          `<label class="wb-field"><span>ID <em>Bezeichner · strukturdefinierend · eindeutig</em></span>${fieldHtml('id', suggestedId)}${fieldErrorHtml('id')}<span class="wb-field-hint">Umbenennen aktualisiert Kinder und Geräte-Raumzuordnungen.</span></label>
+           <div class="wb-grid-2">
+             <label class="wb-field"><span>Art <em>Schema-Auswahl</em></span><select name="kind" data-field="kind" id="wb-space-kind">${SPACE_KINDS.map((entry) => `<option value="${entry}"${entry === kind ? ' selected' : ''}>${escapeHtml(SPACE_KIND_LABELS[entry])}</option>`).join('')}</select>${fieldErrorHtml('kind')}</label>
+             <label class="wb-field"><span>Code <em>Freitext, z. B. EG.02</em></span>${fieldHtml('code', space?.code ?? '')}${fieldErrorHtml('code')}</label>
+           </div>
+           <label class="wb-field"><span>Name <em>Freitext</em></span>${fieldHtml('name', space?.name ?? '')}${fieldErrorHtml('name')}</label>
+           <label class="wb-field"><span>Übergeordnet <em>Referenz auf Ortsbaum</em></span><select name="parent_id" data-field="parent_id" id="wb-space-parent">${spaceOptionsForParent(project, kind, parentId, space?.id)}</select>${fieldErrorHtml('parent_id')}</label>`,
+        )}
+        ${
+          space
+            ? sectionHtml(
+                `Inhalt`,
+                `<div class="wb-sublist-head"><strong>Geräte im Raum <span class="muted">(${devices.length})</span></strong><button type="button" class="btn btn-small" data-action="new-node-in-space" data-room="${escapeAttribute(space.id)}">+ Gerät hier</button></div>
+                 ${devices.length > 0 ? `<ul class="wb-link-list">${devices.map((node) => `<li class="wb-link-row"><button type="button" class="wb-link-btn" data-action="select-node" data-id="${escapeAttribute(node.id)}"><span class="wb-type-tag">${escapeHtml(node.type)}</span><span class="mono">${escapeHtml(node.id)}</span><span>${escapeHtml(node.name ?? '')}</span></button></li>`).join('')}</ul>` : '<p class="wb-empty-inline">Noch keine Geräte in diesem Raum.</p>'}
+                 ${children.length > 0 ? `<div class="wb-sublist-head"><strong>Untergeordnete Orte <span class="muted">(${children.length})</span></strong></div><ul class="wb-link-list">${children.map((child) => `<li class="wb-link-row"><button type="button" class="wb-link-btn" data-action="select-space" data-id="${escapeAttribute(child.id)}"><span class="mono">${escapeHtml(child.id)}</span><span>${escapeHtml(child.name)}</span></button></li>`).join('')}</ul>` : ''}`,
+              )
+            : ''
+        }
+        <div class="wb-form-actions wb-form-actions--sticky">
+          <button type="submit" class="btn btn-primary" id="wb-space-save">${space ? 'Änderungen speichern' : 'Ort anlegen'}</button>
+          ${space ? `<button type="button" class="btn" data-action="remember-space-parent" data-id="${escapeAttribute(space.id)}">Kind anlegen</button><button type="button" class="btn btn-danger" data-action="delete-space">Ort löschen</button>` : '<button type="button" class="btn" data-action="close-panel">Abbrechen</button>'}
+        </div>
+      </form>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Inspector: Palette & Vorlagen
+
+  function paletteHtml(project: Project): string {
+    const selSpaceId = state.selection?.kind === 'space' ? state.selection.id : null;
+    const selNodeId = state.selection?.kind === 'node' ? state.selection.id : null;
+    const selSpace = selSpaceId ? project.spaces.find((space) => space.id === selSpaceId) : undefined;
+    const selNode = selNodeId ? project.nodes.find((node) => node.id === selNodeId) : undefined;
+    const defaultRoom = selSpace?.kind === 'room' ? selSpace.id : selNode?.location_id ?? project.spaces.find((space) => space.kind === 'room')?.id ?? '';
+    const defaultParent = selNode?.id ?? '';
+    const suggestions = deriveDeviceSuggestions(project);
+    const contextRoom = defaultRoom;
+    const rooms = roomOptions(project, contextRoom);
+    const parentOptions = nodeSelectHtml(project, defaultParent, { includeEmpty: '— keiner (Wurzel im Gewerk) —' });
+
+    const suggestionButtons = suggestions
+      .map((suggestion) => {
+        const entry = suggestion.symbol ? store.manifestIndex.get(suggestion.symbol) : undefined;
+        const preview = suggestion.symbol
+          ? symbolPreviewInline(suggestion.symbol, suggestion.system, suggestion.type)
+          : '<span class="wb-palette-placeholder" aria-hidden="true">–</span>';
+        return `<button type="button" class="wb-palette-item" data-action="pick-suggestion" data-type="${escapeAttribute(suggestion.type)}" data-system="${escapeAttribute(suggestion.system)}" data-symbol="${escapeAttribute(suggestion.symbol ?? '')}" data-name="${escapeAttribute(suggestion.sampleName ?? '')}" title="${escapeAttribute(entry ? `${entry.label} · EN 81346 -${entry.en81346_class}` : 'Ohne Symbol')}">
+          ${preview}
+          <span class="wb-palette-text"><strong>${escapeHtml(suggestion.type)}${suggestion.symbol ? ` · ${escapeHtml(suggestion.symbol)}` : ''}</strong><span>${escapeHtml(suggestion.system)}${entry ? ` · ${escapeHtml(entry.label)}` : ''} · ${suggestion.count}× im Projekt</span></span>
+        </button>`;
+      })
+      .join('');
+
+    const typeButtons = NODE_TYPES.map(
+      (type) =>
+        `<button type="button" class="wb-type-btn" data-action="pick-type" data-type="${escapeAttribute(type)}">${escapeHtml(type)}</button>`,
+    ).join('');
+
+    const templates = state.myTemplates.length
+      ? state.myTemplates
+          .map(
+            (template, index) =>
+              `<button type="button" class="wb-palette-item" data-action="pick-template" data-index="${index}">
+                <span class="wb-palette-placeholder" aria-hidden="true">★</span>
+                <span class="wb-palette-text"><strong>${escapeHtml(template.label)}</strong><span>Meine Vorlage (Sitzung)</span></span>
+              </button>`,
+          )
+          .join('')
+      : '<p class="wb-empty-inline">Noch keine Vorlagen. In einem Gerät „Als Vorlage merken“ wählen – Vorlagen entstehen fließend aus dem Projekt, kein fester Katalog.</p>';
+
+    return `<div class="wb-inspector-head">
+        <div><span class="wb-eyebrow">Palette</span><h2>Gerät hinzufügen</h2></div>
+        <button type="button" class="btn btn-small" data-action="close-panel" aria-label="Palette schließen">✕</button>
+      </div>
+      <div class="wb-palette">
+        <p class="wb-field-hint">Kontext wählen – Vorlage oder Typ anklicken. ID, Symbol und Raum werden vorbelegt; alles bleibt im Inspector änderbar.</p>
+        <div class="wb-grid-2">
+          <label class="wb-field"><span>Raum <em>Referenz</em></span><select id="wb-palette-room" data-field="location_id">${rooms}</select></label>
+          <label class="wb-field"><span>Elternteil (optional) <em>gleiches Gewerk</em></span><select id="wb-palette-parent">${parentOptions}</select></label>
+        </div>
+        <div class="wb-sublist-head"><strong>Wie im Projekt</strong><span class="wb-field-hint">aus vorhandenen Geräten abgeleitet</span></div>
+        <div class="wb-palette-list">${suggestionButtons || '<p class="wb-empty-inline">Noch keine Geräte im Projekt – wähle unten einen Typ.</p>'}</div>
+        <div class="wb-sublist-head"><strong>Meine Vorlagen</strong><span class="wb-field-hint">nur für diese Sitzung</span></div>
+        <div class="wb-palette-list">${templates}</div>
+        <div class="wb-sublist-head"><strong>Nach Typ anlegen</strong><span class="wb-field-hint">Symbol aus ähnlichem Gerät, sonst leer</span></div>
+        <div class="wb-type-grid">${typeButtons}</div>
+      </div>`;
+  }
+
+  function symbolPreviewInline(symbolId: string, system: System, type?: NodeType): string {
+    const display = resolveSymbolDisplay(
+      {
+        symbolId,
+        expectedClass: type ? getExpectedNodeClass(type) : null,
+        fallbackLabel: symbolId,
+      },
+      store.manifestIndex,
+      store.symbolStore,
+    );
+    return `<svg class="wb-palette-preview sys-${escapeAttribute(system)}" viewBox="0 0 64 64" aria-hidden="true">${renderSymbolSlot(display, 2, 2, 60)}</svg>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Inspector-Rendering
+
+  function paintInspector(force = false): void {
+    if (!inspectorBody) return;
+    const project = store.model;
+    const key = selectionKey();
+    const modelChanged = renderedProject !== project;
+    if (!force && renderedSelectionKey === key && renderedPanel === state.panel && renderedNewPort === state.newPortOpen && !modelChanged) {
+      return;
+    }
+    renderedSelectionKey = key;
+    renderedPanel = state.panel;
+    renderedNewPort = state.newPortOpen;
+
+    if (state.panel === 'node-palette') {
+      inspectorBody.innerHTML = paletteHtml(project);
+      return;
+    }
+    if (state.panel === 'new-space') {
+      inspectorBody.innerHTML = spaceFormHtml(project, null);
+      return;
+    }
+    if (state.panel === 'new-edge') {
+      const presetFrom = state.selection?.kind === 'node' ? state.selection.id : undefined;
+      inspectorBody.innerHTML = edgeFormHtml(project, null, presetFrom);
+      return;
+    }
+    const sel = state.selection;
+    if (!sel) {
+      inspectorBody.innerHTML = `<div class="wb-inspector-empty">
+        <span class="wb-eyebrow">Inspector</span>
+        <h2>Objekt auswählen</h2>
+        <p>Wähle links im Orts- oder Technikbaum, in der Tabelle oder im Diagramm ein Objekt aus – oder lege mit <strong>+ Gerät</strong>, <strong>+ Raum</strong> oder <strong>+ Kabel</strong> etwas Neues an.</p>
+        <div class="wb-empty-actions">
+          <button type="button" class="btn btn-primary" data-action="open-palette">+ Gerät anlegen</button>
+          <button type="button" class="btn" data-action="open-new-space">+ Raum anlegen</button>
+        </div>
+        <ul class="wb-tips">
+          <li><strong>Bezeichner</strong> (ID, Schlüssel-Symbol) strukturieren das Modell.</li>
+          <li><strong>Referenzen</strong> (Raum, Elternteil, Von/Nach, Ports) wählst du aus Listen.</li>
+          <li><strong>Katalogwerte</strong> (Typ, Gewerk, Rolle, Symbole) kommen aus Schema und Manifest.</li>
+          <li><strong>Freitext</strong> (Name, Tag, Attribute, Kabeltyp) bleibt frei pflegbar.</li>
+        </ul>
+      </div>`;
+      return;
+    }
+    if (sel.kind === 'node') {
+      const node = project.nodes.find((entry) => entry.id === sel.id);
+      inspectorBody.innerHTML = node ? nodeFormHtml(project, node) : '';
+      return;
+    }
+    if (sel.kind === 'edge') {
+      const edge = project.edges.find((entry) => entry.id === sel.id);
+      inspectorBody.innerHTML = edge ? edgeFormHtml(project, edge) : '';
+      return;
+    }
+    if (sel.kind === 'space') {
+      const space = project.spaces.find((entry) => entry.id === sel.id);
+      inspectorBody.innerHTML = space ? spaceFormHtml(project, space) : '';
+      return;
+    }
+    if (sel.kind === 'port') {
+      const node = project.nodes.find((entry) => entry.id === sel.nodeId);
+      const port = node?.ports?.find((entry) => entry.id === sel.portId);
+      inspectorBody.innerHTML = node && port ? portFormHtml(node, port) : '';
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Befunde / Problems-Panel
+
+  function issuePosition(issue: ValidationIssue): string {
+    if (issue.line) return `Zeile ${issue.line}${issue.column ? `, Spalte ${issue.column}` : ''}`;
+    return issue.path ?? '—';
+  }
+
+  function paintProblems(): void {
+    const issues = store.draft.issues;
+    const counts = countBySeverity(issues);
+    const valid = store.draft.valid;
+    if (problemsSummary) {
+      problemsSummary.textContent =
+        issues.length === 0
+          ? 'Keine Befunde – das Projekt ist schema- und semantisch gültig.'
+          : `${counts.error} Fehler · ${counts.warning} Warnungen · ${counts.info} Hinweise`;
+    }
+    if (!problemsList) return;
+    if (issues.length === 0) {
+      problemsList.innerHTML = '<p class="wb-problems-empty">✓ Keine Fehler oder Warnungen.</p>';
+      return;
+    }
+    problemsList.innerHTML = issues
+      .map((issue, index) => {
+        const target = resolveIssueTarget(issue, store.model);
+        const targetLabel = target ? targetKey(target) : '';
+        const selectable = target !== null;
+        const active = target && targetKey(target) === selectionKey() && renderedSelectionKey !== '';
+        void valid;
+        return `<button type="button" class="wb-problem-row severity-border-${issue.severity}${active ? ' is-active' : ''}" data-problem-index="${index}" data-problem-target="${escapeAttribute(targetLabel)}"${selectable ? '' : ' title="Kein Objekt zugeordnet – im Quelltext prüfen"'}>
+          <span class="badge severity-${issue.severity}">${escapeHtml(severityLabel(issue.severity))}</span>
+          <code class="wb-problem-code">${escapeHtml(issue.code)}</code>
+          <span class="wb-problem-message">${escapeHtml(issue.message)}</span>
+          <span class="wb-problem-pos">${escapeHtml(issuePosition(issue))}</span>
+        </button>`;
+      })
+      .join('');
+  }
+
+  function paintSelectionInProblems(): void {
+    problemsList?.querySelectorAll<HTMLElement>('[data-problem-target]').forEach((row) => {
+      row.classList.toggle('is-active', row.dataset.problemTarget !== '' && row.dataset.problemTarget === selectionKey());
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Datalists (Symbole, Kabeltypen)
+
+  function paintDatalists(): void {
+    if (!datalistsEl) return;
+    const project = store.model;
+    const manifestSymbols = store.manifest?.symbols ?? [];
+    const manifestIds = new Set(manifestSymbols.map((entry) => entry.id));
+    const extraSymbols = new Set<string>();
+    for (const node of project.nodes) {
+      if (node.symbol && !manifestIds.has(node.symbol)) extraSymbols.add(node.symbol);
+      for (const port of node.ports ?? []) {
+        if (port.symbol && !manifestIds.has(port.symbol)) extraSymbols.add(port.symbol);
+      }
+    }
+    const symbolOptions = [
+      ...manifestSymbols.map((entry) => {
+        const status = entry.status === 'missing' ? ' · Datei fehlt' : '';
+        return `<option value="${escapeAttribute(entry.id)}" label="${escapeAttribute(`${entry.label} · ${entry.system} · EN 81346 -${entry.en81346_class}${status}`)}"></option>`;
+      }),
+      ...[...extraSymbols].map(
+        (id) => `<option value="${escapeAttribute(id)}" label="${escapeAttribute(`${id} · nicht im Manifest`)}"></option>`,
+      ),
+    ].join('');
+    const cableOptions = suggestCableTypes(project)
+      .map((value) => `<option value="${escapeAttribute(value)}"></option>`)
+      .join('');
+    const nameOptions = suggestNames(project)
+      .map((value) => `<option value="${escapeAttribute(value)}"></option>`)
+      .join('');
+    datalistsEl.innerHTML = `<datalist id="wb-symbol-options">${symbolOptions}</datalist>
+      <datalist id="wb-cable-options">${cableOptions}</datalist>
+      <datalist id="wb-name-options">${nameOptions}</datalist>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Toolbar / Quelltext-Status / Topbar
+
+  function paintToolbar(): void {
+    const undoBtn = $<HTMLButtonElement>('#wb-undo');
+    const redoBtn = $<HTMLButtonElement>('#wb-redo');
+    if (undoBtn) {
+      undoBtn.disabled = !store.canUndo;
+      undoBtn.title = store.canUndo ? `Rückgängig: ${store.undoLabel ?? ''}` : 'Nichts zum Rückgängigmachen';
+    }
+    if (redoBtn) {
+      redoBtn.disabled = !store.canRedo;
+      redoBtn.title = store.canRedo ? `Wiederholen: ${store.redoLabel ?? ''}` : 'Nichts zum Wiederholen';
+    }
+    root.querySelectorAll<HTMLButtonElement>('[data-wb-mode]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.wbMode === state.mode);
+    });
+    const statusEl = $<HTMLElement>('#wb-toolbar-status');
+    if (statusEl) {
+      const counts = countBySeverity(store.draft.issues);
+      const valid = store.draft.valid;
+      statusEl.className = `wb-toolbar-status ${valid ? 'is-valid' : 'is-invalid'}`;
+      statusEl.textContent = valid
+        ? `✓ Gültig${counts.warning + counts.info > 0 ? ` · ${counts.warning} Warnungen, ${counts.info} Hinweise` : ''}`
+        : `✕ ${counts.error} Fehler – letztes gültiges Projekt bleibt in Diagramm/Berichten aktiv`;
+    }
+    const sourceStateEl = sourceState;
+    if (sourceStateEl) {
+      const valid = store.draft.valid && store.draft.project !== null;
+      sourceStateEl.className = `editor-state ${valid ? 'is-valid' : 'is-invalid'}`;
+      sourceStateEl.textContent = valid
+        ? '✓ Gültig – Quelltext entspricht dem Arbeitsstand.'
+        : `✕ Ungültig – letztes gültiges Projekt (${store.analysis.project?.meta.updated_at ?? '—'}) bleibt aktiv.`;
+    }
+    if (sourceNote) {
+      sourceNote.textContent = sourcePending ? 'Änderung wird geprüft …' : 'Live-Update · 300 ms';
+    }
+    if (sourceErrorbar) {
+      const counts = countBySeverity(store.draft.issues);
+      const valid = store.draft.valid;
+      if (valid && store.draft.issues.length === 0) {
+        sourceErrorbar.className = 'editor-errorbar is-valid';
+        sourceErrorbar.innerHTML = '<span class="editor-error-summary">✓ Keine Fehler oder Warnungen.</span>';
+      } else if (valid) {
+        sourceErrorbar.className = 'editor-errorbar is-warning';
+        sourceErrorbar.innerHTML = `<span class="editor-error-summary">✓ Gültig · ${counts.warning} ${counts.warning === 1 ? 'Warnung' : 'Warnungen'}, ${counts.info} Hinweise</span>`;
+      } else {
+        sourceErrorbar.className = 'editor-errorbar is-invalid';
+        sourceErrorbar.innerHTML = `<span class="editor-error-summary">✕ ${counts.error} Fehler, ${counts.warning} Warnungen – Änderungen werden erst mit gültigem Stand übernommen.</span>`;
+      }
+    }
+  }
+
+  function paintDraftBanner(): void {
+    // Banner im Arbeitsmodus, falls ein ungültiger Quelltext-Entwurf vorliegt.
+    let banner = $<HTMLElement>('#wb-draft-banner');
+    const show = state.mode === 'work' && store.draft.valid === false && store.hasTextDraft;
+    if (!show) {
+      banner?.remove();
+      return;
+    }
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'wb-draft-banner';
+      banner.className = 'wb-draft-banner';
+      banner.innerHTML = '<span>⚠ Der Quelltext-Entwurf ist ungültig. Die Workbench zeigt den letzten gültigen Arbeitsstand.</span><button type="button" class="btn btn-small" data-action="open-source">Zum Quelltext</button>';
+      workPane?.prepend(banner);
+    }
+  }
+
+  function paintTopbar(): void {
+    updateValidationBadge(badgeEl, store.draft);
+    const info = projectInfoOf(store.analysis);
+    const nameEl = $<HTMLElement>('.topbar-project-name');
+    const metaEl = $<HTMLElement>('.topbar-project-meta');
+    if (info && nameEl) nameEl.textContent = info.name;
+    if (info && metaEl) metaEl.textContent = `Version ${info.version} · Stand ${info.updatedAt}`;
+  }
+
+  function paintMode(): void {
+    if (workPane) workPane.hidden = state.mode !== 'work';
+    if (sourcePane) sourcePane.hidden = state.mode !== 'source';
+    if (state.mode === 'source') {
+      editorView.requestMeasure();
+    }
+  }
+
+  function renderAll(): void {
+    paintTopbar();
+    paintToolbar();
+    paintDatalists();
+    paintNav();
+    paintTables();
+    paintInspector(true);
+    paintProblems();
+    paintMode();
+    paintDraftBanner();
+  }
+
+  function syncFromStore(): void {
+    if (disposed) return;
+    validateSelection(store.model);
+    if (!sourcePending) {
+      const nextFormat = state.mode === 'source' ? store.format : currentFormat;
+      const formatChanged = nextFormat !== currentFormat;
+      currentFormat = nextFormat;
+      if (editorView.state.doc.toString() !== store.text) replaceDoc(store.text);
+      if (formatChanged) updateEditorLanguage();
+    }
+    root.querySelectorAll<HTMLButtonElement>('[data-source-format]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.sourceFormat === currentFormat);
+    });
+    const restoreBtn = $<HTMLButtonElement>('#btn-editor-restore');
+    if (restoreBtn) restoreBtn.disabled = !store.canRestoreOriginal;
+    const project = store.model;
+    if (renderedProject !== project) {
+      renderedProject = project;
+      tablesProject = null;
+      renderedSelectionKey = '';
+    }
+    paintTopbar();
+    paintToolbar();
+    paintDatalists();
+    paintNav();
+    paintTables();
+    paintInspector(true);
+    paintProblems();
+    paintDraftBanner();
+    const diagnostics = diagnosticsForIssues(store.draft.issues, editorView.state);
+    editorView.dispatch(setDiagnostics(editorView.state, diagnostics));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Inspector-Ereignisse: Absenden
+
+  function applyNodeForm(form: HTMLFormElement): void {
+    const oldId = form.dataset.nodeId ?? '';
+    const id = fieldValue(form, 'id');
+    const locationId = fieldValue(form, 'location_id');
+    if (!id) {
+      toast('error', 'Die Knoten-ID darf nicht leer sein.');
+      return;
+    }
+    if (!locationId) {
+      toast('error', 'Bitte einen Raum wählen.');
+      return;
+    }
+    const powerText = fieldValue(form, 'power_w');
+    let power: number | undefined;
+    if (powerText.length > 0) {
+      power = Number(powerText.replace(',', '.'));
+      if (!Number.isFinite(power) || power < 0) {
+        toast('error', 'Leistung muss eine Zahl ≥ 0 (Watt) sein.');
+        return;
+      }
+    }
+    const bmkFunction = fieldValue(form, 'bmk_function');
+    const bmkLocation = fieldValue(form, 'bmk_location');
+    const bmkProduct = fieldValue(form, 'bmk_product');
+    const bmk: Bmk | undefined =
+      bmkFunction || bmkLocation || bmkProduct
+        ? {
+            ...(bmkFunction ? { function: bmkFunction } : {}),
+            ...(bmkLocation ? { location: bmkLocation } : {}),
+            ...(bmkProduct ? { product: bmkProduct } : {}),
+          }
+        : undefined;
+    const patch = {
+      id,
+      name: fieldValue(form, 'name') || undefined,
+      type: fieldValue(form, 'type') as NodeType,
+      system: fieldValue(form, 'system') as System,
+      symbol: fieldValue(form, 'symbol') || undefined,
+      tag: fieldValue(form, 'tag') || undefined,
+      bmk,
+      location_id: locationId,
+      parent_id: fieldValue(form, 'parent_id') || undefined,
+      power_w: power,
+      attrs: attrsFromForm(form),
+    };
+    if (runChange('Gerät speichern', (current) => updateNode(current, oldId, patch))) {
+      state.selection = { kind: 'node', id };
+      paintAfterSelectionChange();
+    }
+  }
+
+  function applyEdgeForm(form: HTMLFormElement, project: Project): void {
+    const edgeId = form.dataset.edgeId ?? '';
+    const existing = edgeId ? project.edges.find((edge) => edge.id === edgeId) : undefined;
+    const from = fieldValue(form, 'from');
+    const to = fieldValue(form, 'to');
+    if (!from || !to) {
+      toast('error', 'Bitte Quell- und Zielknoten wählen.');
+      return;
+    }
+    const cableType = fieldValue(form, 'cable_type');
+    if (!cableType) {
+      toast('error', 'Bitte einen Kabeltyp angeben (Vorschlag wählen oder Freitext).');
+      return;
+    }
+    const lengthText = fieldValue(form, 'length_m');
+    const length = Number(lengthText.replace(',', '.'));
+    if (!lengthText || !Number.isFinite(length) || length < 0) {
+      toast('error', 'Länge muss eine Zahl ≥ 0 (Meter) sein.');
+      return;
+    }
+    const reserveText = fieldValue(form, 'reserve_pct');
+    let reserve: number | undefined;
+    if (reserveText.length > 0) {
+      reserve = Number(reserveText.replace(',', '.'));
+      if (!Number.isFinite(reserve) || reserve < 0) {
+        toast('error', 'Reserve muss eine Zahl ≥ 0 (%) sein.');
+        return;
+      }
+    }
+    const attrs: Record<string, unknown> | undefined = (() => {
+      const base: Record<string, unknown> = { ...(existing?.attrs ?? {}) };
+      delete base.reserve_pct;
+      if (reserve !== undefined) base.reserve_pct = reserve;
+      return Object.keys(base).length > 0 ? base : undefined;
+    })();
+    const id = fieldValue(form, 'id') || edgeId || suggestEdgeId(project);
+    const role = (fieldValue(form, 'role') || undefined) as EdgeRole | undefined;
+    const draft = {
+      id,
+      from,
+      to,
+      from_port: fieldValue(form, 'from_port') || undefined,
+      to_port: fieldValue(form, 'to_port') || undefined,
+      cable_type: cableType,
+      length_m: length,
+      role,
+      ring_id: fieldValue(form, 'ring_id') || undefined,
+      tag: fieldValue(form, 'tag') || undefined,
+      attrs,
+    };
+    const ok = existing
+      ? runChange('Kabel speichern', (current) => updateEdge(current, edgeId, draft))
+      : runChange('Kabel anlegen', (current) => addEdge(current, draft));
+    if (ok) {
+      state.panel = null;
+      state.selection = { kind: 'edge', id };
+      paintAfterSelectionChange();
+    }
+  }
+
+  function applySpaceForm(form: HTMLFormElement, project: Project): void {
+    const oldId = form.dataset.spaceId ?? '';
+    const existing = oldId ? project.spaces.find((space) => space.id === oldId) : undefined;
+    const id = fieldValue(form, 'id');
+    if (!id) {
+      toast('error', 'Die Raum-ID darf nicht leer sein.');
+      return;
+    }
+    const kind = fieldValue(form, 'kind') as SpaceKind;
+    const name = fieldValue(form, 'name');
+    if (!name) {
+      toast('error', 'Bitte einen Namen angeben.');
+      return;
+    }
+    const draft = {
+      id,
+      kind,
+      name,
+      code: fieldValue(form, 'code') || undefined,
+      parent_id: kind === 'building' ? undefined : fieldValue(form, 'parent_id') || undefined,
+    };
+    const ok = existing
+      ? runChange('Ort speichern', (current) => updateSpace(current, oldId, draft))
+      : runChange('Ort anlegen', (current) => addSpace(current, draft));
+    if (ok) {
+      state.panel = null;
+      state.selection = { kind: 'space', id };
+      paintAfterSelectionChange();
+    }
+  }
+
+  function applyPortForm(form: HTMLFormElement, project: Project): void {
+    const nodeId = form.dataset.nodeId ?? '';
+    const oldPortId = form.dataset.portId ?? '';
+    const node = project.nodes.find((entry) => entry.id === nodeId);
+    const currentPort = node?.ports?.find((entry) => entry.id === oldPortId);
+    if (!currentPort) return;
+    const portId = fieldValue(form, 'id');
+    if (!portId) {
+      toast('error', 'Die Port-ID darf nicht leer sein.');
+      return;
+    }
+    const attrs: Record<string, unknown> = { ...(currentPort.attrs ?? {}) };
+    const terminal = fieldValue(form, 'terminal');
+    if (terminal) attrs.terminal = terminal;
+    else delete attrs.terminal;
+    const patch = {
+      id: portId,
+      direction: fieldValue(form, 'direction') as Port['direction'],
+      device_type: fieldValue(form, 'device_type') || currentPort.device_type,
+      label: fieldValue(form, 'label') || portId,
+      symbol: fieldValue(form, 'symbol') || undefined,
+      bmk_product: fieldValue(form, 'bmk_product') || undefined,
+      attrs: Object.keys(attrs).length > 0 ? attrs : undefined,
+    };
+    if (runChange('Port speichern', (current) => updatePort(current, nodeId, oldPortId, patch))) {
+      state.selection = { kind: 'port', nodeId, portId };
+      paintAfterSelectionChange();
+    }
+  }
+
+  function applyNewPortForm(container: HTMLElement, project: Project): void {
+    const nodeId = container.dataset.nodeId ?? '';
+    const node = project.nodes.find((entry) => entry.id === nodeId);
+    if (!node) return;
+    const value = (name: string): string =>
+      container.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.value.trim() ?? '';
+    const id = value('id') || suggestPortId(node);
+    const terminal = value('terminal');
+    const draft = {
+      id,
+      direction: value('direction') as Port['direction'],
+      device_type: value('device_type') || 'TERMINAL',
+      label: value('label') || id,
+      symbol: value('symbol') || undefined,
+      attrs: terminal ? { terminal } : undefined,
+    };
+    if (runChange('Port anlegen', (current) => addPort(current, nodeId, draft))) {
+      state.newPortOpen = false;
+      state.selection = { kind: 'node', id: nodeId };
+      paintAfterSelectionChange();
+    }
+  }
+
+  function paintAfterSelectionChange(): void {
+    // Modell hat sich bereits geändert; Auswahl und Inspector nachziehen.
+    validateSelection(store.model);
+    renderedSelectionKey = '';
+    renderedProject = null;
+    paintNav();
+    paintTables();
+    paintInspector(true);
+    paintProblems();
+    paintToolbar();
+  }
+
+  inspectorBody?.addEventListener('submit', (event) => {
+    if (!inspectorBody) return;
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    event.preventDefault();
+    const kind = form.dataset.form;
+    const project = store.model;
+    if (kind === 'node') applyNodeForm(form);
+    else if (kind === 'edge') applyEdgeForm(form, project);
+    else if (kind === 'space') applySpaceForm(form, project);
+    else if (kind === 'port') applyPortForm(form, project);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Inspector-Ereignisse: Klicks
+
+  function pickDevice(type: NodeType, system: System, symbol: string | undefined, name: string | undefined): void {
+    const project = store.model;
+    const roomEl = $<HTMLSelectElement>('#wb-palette-room');
+    const parentEl = $<HTMLSelectElement>('#wb-palette-parent');
+    const locationId = roomEl?.value ?? '';
+    if (!locationId) {
+      toast('error', 'Bitte zuerst einen Raum für das neue Gerät wählen (ggf. unter „+ Raum“ anlegen).');
+      return;
+    }
+    const parentId = parentEl?.value || undefined;
+    const id = suggestNodeId(project, type);
+    const ok = runChange('Gerät anlegen', (current) =>
+      addNode(current, {
+        id,
+        type,
+        system,
+        location_id: locationId,
+        parent_id: parentId,
+        symbol,
+        name,
+      }),
+    );
+    if (ok) {
+      state.panel = null;
+      state.selection = { kind: 'node', id };
+      paintAfterSelectionChange();
+      const nameInput = inspectorBody?.querySelector<HTMLInputElement>('[data-field="name"]');
+      if (nameInput) {
+        nameInput.focus();
+        nameInput.select();
+      }
+    }
+  }
+
+  inspectorBody?.addEventListener('click', (event) => {
+    if (!inspectorBody) return;
+    const target = (event.target as Element | null)?.closest<HTMLElement>('[data-action]');
+    if (!target) return;
+    const action = target.dataset.action;
+    const project = store.model;
+    const sel = state.selection;
+
+    if (action === 'close-panel') {
+      state.panel = null;
+      paintInspector(true);
+      return;
+    }
+    if (action === 'open-palette') {
+      state.panel = 'node-palette';
+      state.newPortOpen = false;
+      paintInspector(true);
+      return;
+    }
+    if (action === 'open-new-space') {
+      state.panel = 'new-space';
+      state.newPortOpen = false;
+      paintInspector(true);
+      return;
+    }
+    if (action === 'open-new-edge') {
+      state.panel = 'new-edge';
+      state.newPortOpen = false;
+      paintInspector(true);
+      return;
+    }
+    if (action === 'select-node') {
+      selectTarget({ kind: 'node', id: target.dataset.id ?? '' });
+      return;
+    }
+    if (action === 'select-edge') {
+      selectTarget({ kind: 'edge', id: target.dataset.id ?? '' });
+      return;
+    }
+    if (action === 'select-space') {
+      selectTarget({ kind: 'space', id: target.dataset.id ?? '' });
+      return;
+    }
+    if (action === 'select-port') {
+      selectTarget({ kind: 'port', nodeId: target.dataset.nodeId ?? '', portId: target.dataset.portId ?? '' });
+      return;
+    }
+    if (action === 'toggle-new-port') {
+      state.newPortOpen = !state.newPortOpen;
+      paintInspector(true);
+      return;
+    }
+    if (action === 'cancel-new-port') {
+      state.newPortOpen = false;
+      paintInspector(true);
+      return;
+    }
+    if (action === 'submit-new-port') {
+      const mini = target.closest<HTMLElement>('[data-mini-form="new-port"]');
+      if (mini) applyNewPortForm(mini, project);
+      return;
+    }
+    if (action === 'add-attr-row') {
+      const rows = inspectorBody.querySelector<HTMLElement>('#wb-attr-rows');
+      if (rows) {
+        const index = rows.querySelectorAll('[data-attr-key]').length;
+        const div = document.createElement('div');
+        div.className = 'wb-attr-row';
+        div.innerHTML = `<input type="text" data-attr-key="${index}" placeholder="Schlüssel" aria-label="Attribut-Schlüssel" /><input type="text" data-attr-value="${index}" placeholder="Freitext / Wert" aria-label="Attribut-Wert" />`;
+        rows.appendChild(div);
+        div.querySelector<HTMLInputElement>('input')?.focus();
+        rows.scrollTop = rows.scrollHeight;
+      }
+      return;
+    }
+    if (action === 'new-edge-from-node') {
+      const fromId = target.dataset.id ?? '';
+      state.selection = { kind: 'node', id: fromId };
+      state.panel = 'new-edge';
+      paintNav();
+      paintTables();
+      paintInspector(true);
+      return;
+    }
+    if (action === 'delete-node' && sel?.kind === 'node') {
+      const node = project.nodes.find((entry) => entry.id === sel.id);
+      if (!node) return;
+      if (runChange(`Gerät ${node.id} löschen`, (current) => removeNode(current, node.id))) {
+        state.selection = null;
+        renderAll();
+      }
+      return;
+    }
+    if (action === 'delete-edge' && sel?.kind === 'edge') {
+      if (runChange(`Kabel ${sel.id} löschen`, (current) => removeEdge(current, sel.id))) {
+        state.selection = null;
+        renderAll();
+      }
+      return;
+    }
+    if (action === 'delete-port' && sel?.kind === 'port') {
+      if (runChange(`Port ${sel.portId} löschen`, (current) => removePort(current, sel.nodeId, sel.portId))) {
+        state.selection = { kind: 'node', id: sel.nodeId };
+        renderAll();
+      }
+      return;
+    }
+    if (action === 'delete-space' && sel?.kind === 'space') {
+      if (runChange(`Ort ${sel.id} löschen`, (current) => removeSpace(current, sel.id))) {
+        state.selection = null;
+        renderAll();
+      }
+      return;
+    }
+    if (action === 'remember-space-parent' && sel?.kind === 'space') {
+      const space = project.spaces.find((entry) => entry.id === sel.id);
+      if (!space) return;
+      const childKind: SpaceKind | null = space.kind === 'building' ? 'floor' : space.kind === 'floor' ? 'room' : null;
+      if (!childKind) {
+        toast('error', 'Unter einem Raum können keine weiteren Orte angelegt werden.');
+        return;
+      }
+      state.panel = 'new-space';
+      paintInspector(true);
+      const kindEl = inspectorBody.querySelector<HTMLSelectElement>('#wb-space-kind');
+      const parentEl = inspectorBody.querySelector<HTMLSelectElement>('#wb-space-parent');
+      if (kindEl) kindEl.value = childKind;
+      if (parentEl) parentEl.value = space.id;
+      // Formular mit passender Art/Vorbelegung neu aufbauen.
+      inspectorBody.innerHTML = spaceFormHtml(project, null, childKind, space.id);
+      return;
+    }
+    if (action === 'duplicate-node' && sel?.kind === 'node') {
+      const node = project.nodes.find((entry) => entry.id === sel.id);
+      if (!node) return;
+      const id = suggestNodeId(project, node.type);
+      const ok = runChange('Gerät duplizieren', (current) =>
+        addNode(current, {
+          id,
+          type: node.type,
+          system: node.system,
+          location_id: node.location_id,
+          name: node.name ? `${node.name} (Kopie)` : undefined,
+          symbol: node.symbol,
+          parent_id: node.parent_id,
+          tag: undefined,
+          bmk: undefined,
+          power_w: node.power_w,
+          attrs: node.attrs ? structuredClone(node.attrs) : undefined,
+          ports: node.ports ? structuredClone(node.ports) : undefined,
+        }),
+      );
+      if (ok) {
+        state.selection = { kind: 'node', id };
+        paintAfterSelectionChange();
+      }
+      return;
+    }
+    if (action === 'remember-template' && sel?.kind === 'node') {
+      const node = project.nodes.find((entry) => entry.id === sel.id);
+      if (!node) return;
+      const template: SessionTemplate = {
+        label: `${node.type} · ${node.system}${node.symbol ? ` · ${node.symbol}` : ''}`,
+        type: node.type,
+        system: node.system,
+        symbol: node.symbol,
+        power_w: node.power_w,
+        attrs: node.attrs ? structuredClone(node.attrs) : undefined,
+        ports: node.ports ? structuredClone(node.ports) : undefined,
+      };
+      const duplicate = state.myTemplates.some(
+        (entry) => entry.label === template.label && entry.symbol === template.symbol,
+      );
+      if (!duplicate) state.myTemplates.push(template);
+      toast('ok', `Vorlage „${template.label}“ für diese Sitzung gemerkt.`);
+      return;
+    }
+    if (action === 'pick-suggestion') {
+      pickDevice(
+        target.dataset.type as NodeType,
+        target.dataset.system as System,
+        target.dataset.symbol || undefined,
+        undefined,
+      );
+      return;
+    }
+    if (action === 'pick-type') {
+      const type = target.dataset.type as NodeType;
+      const parentId = $<HTMLSelectElement>('#wb-palette-parent')?.value || undefined;
+      const parent = project.nodes.find((node) => node.id === parentId);
+      const system: System = parent?.system ?? 'ELT';
+      const symbol = mostCommonSymbolForType(project, type) ?? deriveDeviceSuggestions(project).find((s) => s.type === type && s.system === system)?.symbol;
+      pickDevice(type, system, symbol, undefined);
+      return;
+    }
+    if (action === 'pick-template') {
+      const index = Number(target.dataset.index);
+      const template = state.myTemplates[index];
+      if (!template) return;
+      const roomEl = $<HTMLSelectElement>('#wb-palette-room');
+      const parentEl = $<HTMLSelectElement>('#wb-palette-parent');
+      const locationId = roomEl?.value ?? '';
+      if (!locationId) {
+        toast('error', 'Bitte zuerst einen Raum wählen.');
+        return;
+      }
+      const id = suggestNodeId(project, template.type);
+      const ok = runChange('Gerät aus Vorlage anlegen', (current) =>
+        addNode(current, {
+          id,
+          type: template.type,
+          system: template.system,
+          location_id: locationId,
+          parent_id: parentEl?.value || undefined,
+          symbol: template.symbol,
+          power_w: template.power_w,
+          attrs: template.attrs ? structuredClone(template.attrs) : undefined,
+          ports: template.ports ? structuredClone(template.ports) : undefined,
+        }),
+      );
+      if (ok) {
+        state.panel = null;
+        state.selection = { kind: 'node', id };
+        paintAfterSelectionChange();
+      }
+      return;
+    }
+    if (action === 'new-node-in-space') {
+      const roomId = target.dataset.room ?? '';
+      state.selection = { kind: 'space', id: roomId };
+      state.panel = 'node-palette';
+      paintInspector(true);
+      return;
+    }
+  });
+
+  inspectorBody?.addEventListener('input', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || target.name !== 'symbol') return;
+    refreshSymbolPreview(target);
+  });
+
+  function refreshSymbolPreview(field: HTMLElement): void {
+    const form = field.closest<HTMLFormElement>('form');
+    const slot = form?.querySelector<HTMLElement>('#wb-symbol-preview-slot');
+    if (!form || !slot) return;
+    const symbolId =
+      form.querySelector<HTMLInputElement>('input[name="symbol"]')?.value.trim() || undefined;
+    if (form.dataset.form === 'node') {
+      const system = (form.querySelector<HTMLSelectElement>('select[name="system"]')?.value as System | undefined) ?? 'ELT';
+      const type = form.querySelector<HTMLSelectElement>('select[name="type"]')?.value as NodeType | undefined;
+      slot.innerHTML = symbolPreviewHtml(symbolId, system, type);
+    } else if (form.dataset.form === 'port') {
+      const nodeId = form.dataset.nodeId ?? '';
+      const node = store.model.nodes.find((entry) => entry.id === nodeId);
+      if (node) slot.innerHTML = symbolPreviewHtml(symbolId, node.system);
+    }
+  }
+
+  inspectorBody?.addEventListener('change', (event) => {
+    if (!inspectorBody) return;
+    const target = event.target;
+    if (!(target instanceof HTMLSelectElement)) return;
+    if (target.name === 'type' || target.name === 'system') {
+      if (target.closest('form[data-form="node"]')) refreshSymbolPreview(target);
+      return;
+    }
+    if (target.id === 'wb-space-kind') {
+      const form = target.closest<HTMLFormElement>('form[data-form="space"]');
+      const parentSelect = inspectorBody.querySelector<HTMLSelectElement>('#wb-space-parent');
+      if (!parentSelect) return;
+      const excludeId = form?.dataset.spaceId || undefined;
+      parentSelect.innerHTML = spaceOptionsForParent(
+        store.model,
+        target.value as SpaceKind,
+        undefined,
+        excludeId,
+      );
+      return;
+    }
+    if (target.name !== 'from' && target.name !== 'to') return;
+    const form = target.closest<HTMLFormElement>('form[data-form="edge"]');
+    if (!form) return;
+    const project = store.model;
+    const fromId = form.querySelector<HTMLSelectElement>('select[name="from"]')?.value ?? '';
+    const toId = form.querySelector<HTMLSelectElement>('select[name="to"]')?.value ?? '';
+    const fromNode = project.nodes.find((node) => node.id === fromId);
+    const toNode = project.nodes.find((node) => node.id === toId);
+    const fromPort = form.querySelector<HTMLSelectElement>('select[name="from_port"]');
+    const toPort = form.querySelector<HTMLSelectElement>('select[name="to_port"]');
+    if (fromPort && target.name === 'from') fromPort.innerHTML = portSelectHtml(fromNode, undefined);
+    if (toPort && target.name === 'to') toPort.innerHTML = portSelectHtml(toNode, undefined);
+    const role = form.querySelector<HTMLSelectElement>('select[name="role"]');
+    const isInterface = Boolean(fromNode && toNode && fromNode.system !== toNode.system);
+    if (role && fromNode && toNode) {
+      if (isInterface && role.value === 'power') role.value = 'supply';
+      else if (!isInterface && role.value === 'supply') role.value = 'power';
+    }
+    const hint = form.querySelector<HTMLElement>('#wb-edge-hint');
+    if (hint) {
+      const fromLabel = fromNode ? `${fromNode.id} · ${fromNode.system}` : '— wählen —';
+      hint.innerHTML = `Das Gewerk der Kante wird vom Quellknoten übernommen (<strong>${escapeHtml(fromLabel)}</strong>).${isInterface ? ' Gewerkswechsel → Rolle <code>supply</code> (Schnittstelle).' : ''}`;
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Navigator-, Tabellen- und Toolbar-Ereignisse
+
+  navBody.addEventListener('click', (event) => {
+    const el = event.target as Element | null;
+    const toggle = el?.closest<HTMLElement>('[data-toggle]');
+    if (toggle?.dataset.toggle) {
+      const key = toggle.dataset.toggle;
+      if (state.collapsed.has(key)) state.collapsed.delete(key);
+      else state.collapsed.add(key);
+      paintNav();
+      return;
+    }
+    const spaceBtn = el?.closest<HTMLElement>('[data-select-space]');
+    if (spaceBtn?.dataset.selectSpace) {
+      selectTarget({ kind: 'space', id: spaceBtn.dataset.selectSpace });
+      return;
+    }
+    const nodeBtn = el?.closest<HTMLElement>('[data-select-node]');
+    if (nodeBtn?.dataset.selectNode) {
+      selectTarget({ kind: 'node', id: nodeBtn.dataset.selectNode });
+    }
+  });
+
+  root.querySelectorAll<HTMLButtonElement>('[data-nav-mode]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.navMode = button.dataset.navMode === 'technique' ? 'technique' : 'spaces';
+      paintNav();
+    });
+  });
+
+  navSearch?.addEventListener('input', () => {
+    state.navQuery = navSearch.value;
+    paintNav();
+  });
+
+  tableTabs?.addEventListener('click', (event) => {
+    const target = (event.target as Element | null)?.closest<HTMLElement>('[data-table-tab]');
+    const next = target?.dataset.tableTab as TableId | undefined;
+    if (!next || !TABLE_ORDER.includes(next) || next === state.table) return;
+    state.table = next;
+    state.tableQuery = '';
+    paintTables();
+  });
+
+  tableFilter?.addEventListener('input', () => {
+    state.tableQuery = tableFilter.value;
+    paintTableBody();
+  });
+
+  tableHead?.addEventListener('click', (event) => {
+    const target = (event.target as Element | null)?.closest<HTMLElement>('[data-sort-key]');
+    const key = target?.dataset.sortKey;
+    if (!key) return;
+    const current = state.sort[state.table] ?? null;
+    state.sort[state.table] =
+      current && current.key === key ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' };
+    paintTableBody();
+  });
+
+  const selectRow = (row: HTMLElement): void => {
+    const kind = row.dataset.rowKind as TableId | undefined;
+    const id = row.dataset.rowId;
+    if (!kind || !id) return;
+    const selection = parseRowSelection(kind, id);
+    if (selection) selectTarget(selection);
+  };
+
+  tableBody?.addEventListener('click', (event) => {
+    const row = (event.target as Element | null)?.closest<HTMLElement>('[data-row-kind]');
+    if (row) selectRow(row);
+  });
+
+  tableBody?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const row = (event.target as Element | null)?.closest<HTMLElement>('[data-row-kind]');
+    if (!row) return;
+    event.preventDefault();
+    selectRow(row);
+  });
+
+  toolbarEl?.addEventListener('click', (event) => {
+    const target = (event.target as Element | null)?.closest<HTMLElement>('[data-action], [data-wb-mode]');
+    if (!target) return;
+    if (target.dataset.wbMode) {
+      setMode(target.dataset.wbMode === 'source' ? 'source' : 'work');
+      return;
+    }
+    const action = target.dataset.action;
+    if (action === 'open-palette') {
+      state.panel = 'node-palette';
+      state.newPortOpen = false;
+      if (state.mode !== 'work') setMode('work');
+      paintInspector(true);
+    } else if (action === 'open-new-space') {
+      state.panel = 'new-space';
+      state.newPortOpen = false;
+      if (state.mode !== 'work') setMode('work');
+      paintInspector(true);
+    } else if (action === 'open-new-edge') {
+      state.panel = 'new-edge';
+      state.newPortOpen = false;
+      if (state.mode !== 'work') setMode('work');
+      paintInspector(true);
+    } else if (action === 'undo') {
+      if (state.mode === 'source') flushSourcePending();
+      state.panel = null;
+      state.newPortOpen = false;
+      store.undo();
+    } else if (action === 'redo') {
+      if (state.mode === 'source') flushSourcePending();
+      state.panel = null;
+      state.newPortOpen = false;
+      store.redo();
+    }
+  });
+
+  // Befunde: Klick wählt Objekt + Feld; ohne Objektbezug in den Quelltext.
+  problemsList.addEventListener('click', (event) => {
+    const row = (event.target as Element | null)?.closest<HTMLElement>('[data-problem-index]');
+    if (!row) return;
+    const index = Number(row.dataset.problemIndex);
+    const issue = store.draft.issues[index];
+    if (!issue) return;
+    const target = resolveIssueTarget(issue, store.model);
+    if (target) {
+      if (state.mode !== 'work') setMode('work');
+      selectTarget(target, target.field);
+    } else if (state.mode !== 'source') {
+      setMode('source');
+    }
+  });
+
+  sourcePane?.addEventListener('click', (event) => {
+    const target = (event.target as Element | null)?.closest<HTMLElement>('[data-source-format]');
+    if (!target) return;
+    const next = target.dataset.sourceFormat as SourceFormat | undefined;
+    if (!next || next === currentFormat) return;
+    flushSourcePending();
+    store.convertFormat(next);
+    currentFormat = store.format;
+    replaceDoc(store.text);
+    updateEditorLanguage();
+  });
+
+  $<HTMLButtonElement>('#btn-editor-restore')?.addEventListener('click', () => {
+    if (sourceTimer !== null) {
+      clearTimeout(sourceTimer);
+      sourceTimer = null;
+    }
+    sourcePending = false;
+    store.restoreOriginal();
+    currentFormat = store.format;
+    replaceDoc(store.text);
+    updateEditorLanguage();
+  });
+
+  $<HTMLButtonElement>('#wb-open-source-issues')?.addEventListener('click', () => setMode('source'));
+
+  workPane?.addEventListener('click', (event) => {
+    const target = (event.target as Element | null)?.closest<HTMLElement>('[data-action="open-source"]');
+    if (target) setMode('source');
+  });
+
+  function setMode(next: WorkMode): void {
+    if (next === state.mode) return;
+    if (next === 'work') {
+      flushSourcePending();
+    } else {
+      // Beim Wechsel in den Quelltext den aktuellen Stand zeigen.
+      if (!sourcePending) {
+        currentFormat = store.format;
+        if (editorView.state.doc.toString() !== store.text) replaceDoc(store.text);
+        updateEditorLanguage();
+      }
+    }
+    state.mode = next;
+    paintMode();
+    paintToolbar();
+    paintDraftBanner();
+    const diagnostics = diagnosticsForIssues(store.draft.issues, editorView.state);
+    editorView.dispatch(setDiagnostics(editorView.state, diagnostics));
+    if (next === 'source') editorView.focus();
+  }
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (state.mode !== 'work') return;
+    const modifier = event.metaKey || event.ctrlKey;
+    if (!modifier || event.key.toLowerCase() !== 'z') return;
+    const target = event.target as HTMLElement | null;
+    if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+    event.preventDefault();
+    if (event.shiftKey) store.redo();
+    else store.undo();
+  };
+  window.addEventListener('keydown', onKeyDown);
+
+  // Store-Änderungen (eigene Commands, Quelltext, Symbol-Uploads) einspielen.
+  const unsubscribe = store.subscribe(() => syncFromStore());
+
+  // Initialer Stand
+  renderedProject = store.model;
+  syncFromStore();
+  paintMode();
+
+  return {
+    dispose: () => {
+      if (disposed) return;
+      const pendingText = sourcePending ? editorView.state.doc.toString() : null;
+      if (sourceTimer !== null) {
+        clearTimeout(sourceTimer);
+        sourceTimer = null;
+      }
+      sourcePending = false;
+      disposed = true;
+      if (toastTimer !== null) clearTimeout(toastTimer);
+      window.removeEventListener('keydown', onKeyDown);
+      unsubscribe();
+      if (pendingText !== null && (pendingText !== store.text || currentFormat !== store.format)) {
+        store.updateSource(pendingText, currentFormat);
+      }
+      editorView.destroy();
+    },
+  };
+}

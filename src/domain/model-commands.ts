@@ -1,0 +1,631 @@
+import type {
+  Bmk,
+  Edge,
+  EdgeRole,
+  NodeType,
+  Port,
+  Project,
+  ProjectNode,
+  Space,
+  SpaceKind,
+  System,
+} from './types';
+import { EDGE_ROLES, NODE_TYPES, SPACE_KINDS, SYSTEMS } from './types';
+
+/** Fehler einer strukturellen Modelländerung (wird im Formular angezeigt). */
+export class ModelCommandError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ModelCommandError';
+  }
+}
+
+function fail(message: string): never {
+  throw new ModelCommandError(message);
+}
+
+function clone(project: Project): Project {
+  return structuredClone(project);
+}
+
+/** Entfernt `undefined`-Eigenschaften, damit serialisierte Projekte stabil bleiben. */
+function compact<T extends Record<string, unknown>>(value: T): T {
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry !== undefined) out[key] = entry;
+  }
+  return out as T;
+}
+
+function requireNode(project: Project, id: string, label = 'Knoten'): ProjectNode {
+  const node = project.nodes.find((entry) => entry.id === id);
+  if (!node) fail(`${label} "${id}" existiert nicht.`);
+  return node;
+}
+
+function requireEdge(project: Project, id: string): Edge {
+  const edge = project.edges.find((entry) => entry.id === id);
+  if (!edge) fail(`Kante "${id}" existiert nicht.`);
+  return edge;
+}
+
+function requireSpace(project: Project, id: string): Space {
+  const space = project.spaces.find((entry) => entry.id === id);
+  if (!space) fail(`Raum/Struktur "${id}" existiert nicht.`);
+  return space;
+}
+
+function requireRoom(project: Project, id: string): Space {
+  const space = requireSpace(project, id);
+  if (space.kind !== 'room') fail(`"${id}" ist kein Raum (kind: ${space.kind}).`);
+  return space;
+}
+
+function assertUnique(ids: readonly string[], id: string, label: string): void {
+  if (ids.includes(id)) fail(`${label} "${id}" ist bereits vergeben.`);
+}
+
+function descendantIds(project: Project, rootId: string): Set<string> {
+  const result = new Set<string>([rootId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const node of project.nodes) {
+      if (node.parent_id && result.has(node.parent_id) && !result.has(node.id)) {
+        result.add(node.id);
+        changed = true;
+      }
+    }
+  }
+  return result;
+}
+
+function validateParentNode(
+  project: Project,
+  nodeId: string,
+  parentId: string | undefined,
+  system: System,
+): void {
+  if (!parentId) return;
+  if (parentId === nodeId) fail('Ein Knoten kann nicht sein eigener Elternteil sein.');
+  const parent = requireNode(project, parentId, 'Elternteil');
+  if (descendantIds(project, nodeId).has(parentId)) {
+    fail(`"${parentId}" ist bereits Nachfahre von "${nodeId}" – das ergäbe einen Zyklus.`);
+  }
+  if (parent.system !== system) {
+    fail(
+      `Elternteil "${parentId}" gehört zu ${parent.system}, der Knoten zu ${system}. Die technische Hierarchie bleibt innerhalb eines Gewerks.`,
+    );
+  }
+}
+
+function validatePort(node: ProjectNode, portId: string | undefined, label: string): void {
+  if (!portId) return;
+  if (!(node.ports ?? []).some((port) => port.id === portId)) {
+    fail(`${label} "${portId}" existiert nicht an Knoten "${node.id}".`);
+  }
+}
+
+function checkEdgeFields(
+  project: Project,
+  fromId: string,
+  toId: string,
+  fromPort: string | undefined,
+  toPort: string | undefined,
+): { fromNode: ProjectNode; toNode: ProjectNode } {
+  if (fromId === toId) fail('Ein Kabel kann nicht von einem Knoten zu sich selbst führen.');
+  const fromNode = requireNode(project, fromId, 'Quellknoten');
+  const toNode = requireNode(project, toId, 'Zielknoten');
+  validatePort(fromNode, fromPort, 'Quellport');
+  validatePort(toNode, toPort, 'Zielport');
+  return { fromNode, toNode };
+}
+
+// ---------------------------------------------------------------------------
+// ID-Vorschläge aus erkannten Mustern im Projekt (keine festen Präfix-Tabellen)
+
+function nextIdFromSamples(ids: readonly string[], fallbackPrefix: string): string {
+  const used = new Set(ids);
+  let bestPrefix: string | null = null;
+  let bestMax = -1;
+  let bestWidth = 2;
+  let bestCount = 0;
+  const grouped = new Map<string, { max: number; width: number; count: number }>();
+  for (const id of ids) {
+    const match = /^(.*?)(\d+)$/.exec(id);
+    if (!match) continue;
+    const prefix = match[1]!;
+    const digits = match[2]!;
+    const value = Number(digits);
+    const entry = grouped.get(prefix) ?? { max: -1, width: 2, count: 0 };
+    entry.max = Math.max(entry.max, value);
+    entry.width = Math.max(entry.width, digits.length);
+    entry.count += 1;
+    grouped.set(prefix, entry);
+  }
+  for (const [prefix, entry] of grouped) {
+    if (entry.count > bestCount || (entry.count === bestCount && entry.max > bestMax)) {
+      bestPrefix = prefix;
+      bestMax = entry.max;
+      bestWidth = entry.width;
+      bestCount = entry.count;
+    }
+  }
+  const prefix = bestPrefix ?? `${fallbackPrefix}-`;
+  let candidate = `${prefix}${String(bestMax + 1).padStart(bestWidth, '0')}`;
+  let next = bestMax + 1;
+  while (used.has(candidate)) {
+    next += 1;
+    candidate = `${prefix}${String(next).padStart(bestWidth, '0')}`;
+  }
+  return candidate;
+}
+
+export function suggestNodeId(project: Project, type: NodeType): string {
+  const samples = project.nodes.filter((node) => node.type === type).map((node) => node.id);
+  const all = project.nodes.map((node) => node.id);
+  const candidate = nextIdFromSamples(samples, type);
+  if (!all.includes(candidate)) return candidate;
+  return nextIdFromSamples(all, type);
+}
+
+export function suggestEdgeId(project: Project): string {
+  return nextIdFromSamples(
+    project.edges.map((edge) => edge.id),
+    'K',
+  );
+}
+
+export function suggestSpaceId(project: Project, kind: SpaceKind): string {
+  const samples = project.spaces.filter((space) => space.kind === kind).map((space) => space.id);
+  const fallback: Record<SpaceKind, string> = { building: 'G', floor: 'F', room: 'R' };
+  const candidate = nextIdFromSamples(samples, fallback[kind]);
+  if (!project.spaces.some((space) => space.id === candidate)) return candidate;
+  return nextIdFromSamples(
+    project.spaces.map((space) => space.id),
+    fallback[kind],
+  );
+}
+
+export function suggestPortId(node: ProjectNode): string {
+  const samples = (node.ports ?? []).map((port) => port.id);
+  return nextIdFromSamples(samples, 'F');
+}
+
+// ---------------------------------------------------------------------------
+// Knoten
+
+export interface NodeDraft {
+  id: string;
+  type: NodeType;
+  system: System;
+  location_id: string;
+  name?: string;
+  symbol?: string;
+  parent_id?: string;
+  tag?: string;
+  bmk?: Bmk;
+  ports?: Port[];
+  power_w?: number;
+  attrs?: Record<string, unknown>;
+  bim_ref?: Record<string, unknown>;
+}
+
+export function addNode(project: Project, draft: NodeDraft): Project {
+  const id = draft.id.trim();
+  if (!id) fail('Die Knoten-ID darf nicht leer sein.');
+  assertUnique(
+    project.nodes.map((node) => node.id),
+    id,
+    'Knoten-ID',
+  );
+  if (!(NODE_TYPES as readonly string[]).includes(draft.type)) fail(`Unbekannter Knotentyp "${draft.type}".`);
+  if (!(SYSTEMS as readonly string[]).includes(draft.system)) fail(`Unbekanntes Gewerk "${draft.system}".`);
+  requireRoom(project, draft.location_id);
+  validateParentNode(project, id, draft.parent_id, draft.system);
+  const ports = (draft.ports ?? []).map((port) => ({ ...port }));
+  const portIds = new Set<string>();
+  for (const port of ports) {
+    if (!port.id.trim()) fail('Port-ID darf nicht leer sein.');
+    if (portIds.has(port.id)) fail(`Port "${port.id}" ist am Knoten mehrfach vergeben.`);
+    portIds.add(port.id);
+  }
+  const node = compact({
+    id,
+    type: draft.type,
+    system: draft.system,
+    location_id: draft.location_id,
+    name: draft.name?.trim() || undefined,
+    symbol: draft.symbol?.trim() || undefined,
+    parent_id: draft.parent_id || undefined,
+    tag: draft.tag?.trim() || undefined,
+    bmk: draft.bmk,
+    ports: ports.length > 0 ? ports : undefined,
+    power_w: draft.power_w,
+    attrs: draft.attrs,
+    bim_ref: draft.bim_ref,
+  }) as unknown as ProjectNode;
+  const next = clone(project);
+  next.nodes.push(node);
+  return next;
+}
+
+export type NodePatch = Partial<Omit<ProjectNode, 'id'>> & { id?: string };
+
+export function updateNode(project: Project, id: string, patch: NodePatch): Project {
+  const current = requireNode(project, id);
+  const next = clone(project);
+  const index = next.nodes.findIndex((node) => node.id === id);
+  const merged = compact({ ...current, ...patch }) as unknown as ProjectNode;
+  if (!merged.id || !merged.id.trim()) fail('Die Knoten-ID darf nicht leer sein.');
+  merged.id = merged.id.trim();
+  if (merged.id !== id) {
+    assertUnique(
+      next.nodes.map((node) => node.id),
+      merged.id,
+      'Knoten-ID',
+    );
+  }
+  if (patch.location_id !== undefined) requireRoom(next, merged.location_id);
+  if (patch.parent_id !== undefined || patch.system !== undefined || patch.id !== undefined) {
+    validateParentNode(next, merged.id, merged.parent_id, merged.system);
+  }
+  const systemChanged = patch.system !== undefined && merged.system !== current.system;
+  if (systemChanged) {
+    const foreignChild = next.nodes.find(
+      (node) => node.id !== merged.id && node.parent_id === merged.id && node.system !== merged.system,
+    );
+    if (foreignChild) {
+      fail(
+        `Gewerk kann nicht geändert werden: Untergeordnetes Betriebsmittel "${foreignChild.id}" gehört zu ${foreignChild.system}.`,
+      );
+    }
+  }
+  if (merged.parent_id === undefined) delete merged.parent_id;
+  next.nodes[index] = merged;
+  if (merged.id !== id) {
+    for (const node of next.nodes) {
+      if (node.parent_id === id) node.parent_id = merged.id;
+    }
+    for (const edge of next.edges) {
+      if (edge.from === id) edge.from = merged.id;
+      if (edge.to === id) edge.to = merged.id;
+    }
+  }
+  if (systemChanged) {
+    // Gewerkwechsel zieht die Systemzuordnung abgehender Kanten und die
+    // Schnittstellenrolle der angrenzenden Kanten nach.
+    const byId = new Map(next.nodes.map((node) => [node.id, node]));
+    for (const edge of next.edges) {
+      if (edge.from !== merged.id && edge.to !== merged.id) continue;
+      const fromNode = byId.get(edge.from);
+      const toNode = byId.get(edge.to);
+      if (!fromNode || !toNode) continue;
+      if (edge.from === merged.id) edge.system = fromNode.system;
+      const isInterface = fromNode.system !== toNode.system;
+      if (isInterface && (edge.role === undefined || edge.role === 'power')) edge.role = 'supply';
+      else if (!isInterface && edge.role === 'supply') edge.role = 'power';
+    }
+  }
+  return next;
+}
+
+export interface NodeDeletionImpact {
+  nodeIds: string[];
+  edgeIds: string[];
+}
+
+export function nodeDeletionImpact(project: Project, id: string): NodeDeletionImpact {
+  requireNode(project, id);
+  const nodeIds = descendantIds(project, id);
+  const edgeIds = project.edges.filter((edge) => nodeIds.has(edge.from) || nodeIds.has(edge.to)).map((edge) => edge.id);
+  return { nodeIds: [...nodeIds], edgeIds };
+}
+
+export function removeNode(project: Project, id: string): Project {
+  const impact = nodeDeletionImpact(project, id);
+  const nodes = new Set(impact.nodeIds);
+  const edges = new Set(impact.edgeIds);
+  const next = clone(project);
+  next.nodes = next.nodes.filter((node) => !nodes.has(node.id));
+  next.edges = next.edges.filter((edge) => !edges.has(edge.id));
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Kanten
+
+export interface EdgeDraft {
+  id?: string;
+  from: string;
+  to: string;
+  from_port?: string;
+  to_port?: string;
+  cable_type: string;
+  length_m: number;
+  role?: EdgeRole;
+  ring_id?: string;
+  tag?: string;
+  attrs?: Record<string, unknown>;
+}
+
+function cleanCableType(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) fail('Kabeltyp darf nicht leer sein.');
+  return trimmed;
+}
+
+function cleanLength(value: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    fail('Länge muss eine Zahl ≥ 0 (Meter) sein.');
+  }
+  return value;
+}
+
+export function addEdge(project: Project, draft: EdgeDraft): Project {
+  const { fromNode, toNode } = checkEdgeFields(project, draft.from, draft.to, draft.from_port, draft.to_port);
+  const id = (draft.id ?? '').trim() || suggestEdgeId(project);
+  assertUnique(
+    project.edges.map((edge) => edge.id),
+    id,
+    'Kanten-ID',
+  );
+  const role: EdgeRole =
+    draft.role ?? (fromNode.system !== toNode.system ? 'supply' : 'power');
+  if (!(EDGE_ROLES as readonly string[]).includes(role)) fail(`Unbekannte Rolle "${role}".`);
+  const edge: Edge = {
+    id,
+    from: fromNode.id,
+    to: toNode.id,
+    system: fromNode.system,
+    cable_type: cleanCableType(draft.cable_type),
+    length_m: cleanLength(draft.length_m),
+    role,
+    ...compact({
+      from_port: draft.from_port || undefined,
+      to_port: draft.to_port || undefined,
+      ring_id: draft.ring_id?.trim() || undefined,
+      tag: draft.tag?.trim() || undefined,
+      attrs: draft.attrs,
+    }),
+  };
+  const next = clone(project);
+  next.edges.push(edge);
+  return next;
+}
+
+export type EdgePatch = Partial<Omit<Edge, 'id' | 'system'>> & { id?: string };
+
+export function updateEdge(project: Project, id: string, patch: EdgePatch): Project {
+  const current = requireEdge(project, id);
+  const next = clone(project);
+  const index = next.edges.findIndex((edge) => edge.id === id);
+  const merged = compact({ ...current, ...patch }) as unknown as Edge;
+  if (!merged.id || !merged.id.trim()) fail('Die Kanten-ID darf nicht leer sein.');
+  merged.id = merged.id.trim();
+  if (merged.id !== id) {
+    assertUnique(
+      next.edges.map((edge) => edge.id),
+      merged.id,
+      'Kanten-ID',
+    );
+  }
+  const { fromNode, toNode } = checkEdgeFields(
+    next,
+    merged.from,
+    merged.to,
+    merged.from_port,
+    merged.to_port,
+  );
+  merged.system = fromNode.system;
+  merged.cable_type = cleanCableType(merged.cable_type);
+  merged.length_m = cleanLength(merged.length_m);
+  if (merged.role !== undefined && !(EDGE_ROLES as readonly string[]).includes(merged.role)) {
+    fail(`Unbekannte Rolle "${merged.role}".`);
+  }
+  if (patch.role === undefined && patch.from !== undefined && current.from !== merged.from) {
+    merged.role = fromNode.system !== toNode.system ? 'supply' : current.role ?? 'power';
+  }
+  if (merged.from_port === undefined) delete merged.from_port;
+  if (merged.to_port === undefined) delete merged.to_port;
+  if (merged.ring_id === undefined) delete merged.ring_id;
+  if (merged.tag === undefined) delete merged.tag;
+  if (merged.attrs === undefined) delete merged.attrs;
+  if (merged.role === undefined) delete merged.role;
+  next.edges[index] = merged;
+  return next;
+}
+
+export function removeEdge(project: Project, id: string): Project {
+  requireEdge(project, id);
+  const next = clone(project);
+  next.edges = next.edges.filter((edge) => edge.id !== id);
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Ports
+
+export interface PortDraft {
+  id: string;
+  direction: Port['direction'];
+  device_type: string;
+  label: string;
+  bmk_product?: string;
+  symbol?: string;
+  attrs?: Record<string, unknown>;
+}
+
+function assertPortFields(node: ProjectNode, portId: string, excludePortId?: string): void {
+  if (!portId.trim()) fail('Port-ID darf nicht leer sein.');
+  const duplicate = (node.ports ?? []).some((port) => port.id === portId && port.id !== excludePortId);
+  if (duplicate) fail(`Port "${portId}" ist an "${node.id}" bereits vergeben.`);
+}
+
+export function addPort(project: Project, nodeId: string, draft: PortDraft): Project {
+  const node = requireNode(project, nodeId);
+  const portId = draft.id.trim();
+  assertPortFields(node, portId);
+  if (!['in', 'out', 'inout'].includes(draft.direction)) fail(`Unbekannte Port-Richtung "${draft.direction}".`);
+  const port: Port = {
+    id: portId,
+    direction: draft.direction,
+    device_type: draft.device_type.trim() || 'TERMINAL',
+    label: draft.label.trim() || portId,
+    ...compact({
+      bmk_product: draft.bmk_product?.trim() || undefined,
+      symbol: draft.symbol?.trim() || undefined,
+      attrs: draft.attrs,
+    }),
+  };
+  return updateNode(project, nodeId, { ports: [...(node.ports ?? []), port] });
+}
+
+export type PortPatch = Partial<Omit<Port, 'id'>> & { id?: string };
+
+export function updatePort(project: Project, nodeId: string, portId: string, patch: PortPatch): Project {
+  const node = requireNode(project, nodeId);
+  const index = (node.ports ?? []).findIndex((port) => port.id === portId);
+  if (index < 0) fail(`Port "${portId}" existiert nicht an Knoten "${nodeId}".`);
+  const current = node.ports![index]!;
+  const merged = compact({ ...current, ...patch }) as unknown as Port;
+  merged.id = (merged.id ?? '').trim() || portId;
+  assertPortFields(node, merged.id, portId);
+  merged.direction = merged.direction ?? current.direction;
+  merged.device_type = (merged.device_type ?? '').trim() || current.device_type;
+  merged.label = (merged.label ?? '').trim() || merged.id;
+  const ports = [...node.ports!];
+  ports[index] = merged;
+  let next = updateNode(project, nodeId, { ports });
+  if (merged.id !== portId) {
+    next = clone(next);
+    for (const edge of next.edges) {
+      if (edge.from === nodeId && edge.from_port === portId) edge.from_port = merged.id;
+      if (edge.to === nodeId && edge.to_port === portId) edge.to_port = merged.id;
+    }
+  }
+  return next;
+}
+
+export function removePort(project: Project, nodeId: string, portId: string): Project {
+  const node = requireNode(project, nodeId);
+  if (!(node.ports ?? []).some((port) => port.id === portId)) {
+    fail(`Port "${portId}" existiert nicht an Knoten "${nodeId}".`);
+  }
+  const remaining = (node.ports ?? []).filter((port) => port.id !== portId);
+  let next = updateNode(project, nodeId, { ports: remaining.length > 0 ? remaining : undefined });
+  next = clone(next);
+  for (const edge of next.edges) {
+    if (edge.from === nodeId && edge.from_port === portId) delete edge.from_port;
+    if (edge.to === nodeId && edge.to_port === portId) delete edge.to_port;
+  }
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Spaces
+
+export interface SpaceDraft {
+  id: string;
+  kind: SpaceKind;
+  name: string;
+  parent_id?: string;
+  code?: string;
+  attrs?: Record<string, unknown>;
+}
+
+function validateSpaceParent(
+  project: Project,
+  spaceId: string,
+  kind: SpaceKind,
+  parentId: string | undefined,
+): void {
+  if (!parentId) {
+    if (kind !== 'building') fail('Geschosse und Räume benötigen ein übergeordnetes Element.');
+    return;
+  }
+  if (parentId === spaceId) fail('Ein Raum kann nicht sein eigener Elternteil sein.');
+  const parent = requireSpace(project, parentId);
+  const expectedParentKind: SpaceKind | null =
+    kind === 'floor' ? 'building' : kind === 'room' ? 'floor' : null;
+  if (expectedParentKind === null) fail('Ein Gebäude kann kein übergeordnetes Element haben.');
+  if (parent.kind !== expectedParentKind) {
+    fail(
+      `Ein ${kind === 'floor' ? 'Geschoss' : 'Raum'} kann nur unter einem ${expectedParentKind === 'building' ? 'Gebäude' : 'Geschoss'} hängen (nicht unter "${parent.id}" / ${parent.kind}).`,
+    );
+  }
+}
+
+export function addSpace(project: Project, draft: SpaceDraft): Project {
+  const id = draft.id.trim();
+  if (!id) fail('Die Raum-ID darf nicht leer sein.');
+  assertUnique(
+    project.spaces.map((space) => space.id),
+    id,
+    'Raum-ID',
+  );
+  if (!(SPACE_KINDS as readonly string[]).includes(draft.kind)) fail(`Unbekannte Raumart "${draft.kind}".`);
+  if (!draft.name.trim()) fail('Name darf nicht leer sein.');
+  validateSpaceParent(project, id, draft.kind, draft.parent_id);
+  const space = compact({
+    id,
+    kind: draft.kind,
+    name: draft.name.trim(),
+    parent_id: draft.parent_id || undefined,
+    code: draft.code?.trim() || undefined,
+    attrs: draft.attrs,
+  }) as unknown as Space;
+  const next = clone(project);
+  next.spaces.push(space);
+  return next;
+}
+
+export type SpacePatch = Partial<Omit<Space, 'id'>> & { id?: string };
+
+export function updateSpace(project: Project, id: string, patch: SpacePatch): Project {
+  const current = requireSpace(project, id);
+  const next = clone(project);
+  const index = next.spaces.findIndex((space) => space.id === id);
+  const merged = compact({ ...current, ...patch }) as unknown as Space;
+  if (!merged.id || !merged.id.trim()) fail('Die Raum-ID darf nicht leer sein.');
+  merged.id = merged.id.trim();
+  if (!merged.name.trim()) fail('Name darf nicht leer sein.');
+  if (merged.id !== id) {
+    assertUnique(
+      next.spaces.map((space) => space.id),
+      merged.id,
+      'Raum-ID',
+    );
+  }
+  if (patch.parent_id !== undefined || patch.kind !== undefined || patch.id !== undefined) {
+    validateSpaceParent(next, merged.id, merged.kind, merged.parent_id);
+  }
+  if (merged.parent_id === undefined) delete merged.parent_id;
+  if (merged.code === undefined) delete merged.code;
+  if (merged.attrs === undefined) delete merged.attrs;
+  next.spaces[index] = merged;
+  if (merged.id !== id) {
+    for (const space of next.spaces) {
+      if (space.parent_id === id) space.parent_id = merged.id;
+    }
+    for (const node of next.nodes) {
+      if (node.location_id === id) node.location_id = merged.id;
+    }
+  }
+  return next;
+}
+
+export function removeSpace(project: Project, id: string): Project {
+  requireSpace(project, id);
+  const children = project.spaces.filter((space) => space.parent_id === id);
+  if (children.length > 0) {
+    fail(`"${id}" enthält noch ${children.length} untergeordnete Struktur(en). Bitte zuerst leeren.`);
+  }
+  const devices = project.nodes.filter((node) => node.location_id === id);
+  if (devices.length > 0) {
+    fail(`"${id}" enthält noch ${devices.length} Gerät(e). Bitte zuerst verschieben oder löschen.`);
+  }
+  const next = clone(project);
+  next.spaces = next.spaces.filter((space) => space.id !== id);
+  return next;
+}

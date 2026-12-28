@@ -14,7 +14,7 @@ import type { ViewMode } from './render/layout';
 import { SymbolAssetStore } from './render/symbols';
 import { renderDashboard } from './ui/dashboard';
 import { mountDiagramApp } from './ui/diagram-app';
-import { mountEditorView } from './ui/editor-view';
+import { mountWorkbenchView } from './ui/workbench-view';
 import { createReportsViewState, mountReportsView } from './ui/reports-view';
 import { createSymbolsViewState, mountSymbolsView } from './ui/symbols-view';
 
@@ -182,7 +182,7 @@ async function bootstrap(): Promise<void> {
 
     appRoot.className = 'app app--m3';
     if (kind === 'editor') {
-      const view = mountEditorView(appRoot, { store, system: lastSystem });
+      const view = mountWorkbenchView(appRoot, { store, system: lastSystem });
       activeView = { kind, dispose: view.dispose };
       return;
     }
