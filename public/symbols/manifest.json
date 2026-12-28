@@ -1,0 +1,214 @@
+{
+  "version": "1.0",
+  "symbols": [
+    {
+      "id": "elt.hvp",
+      "system": "ELT",
+      "label": "Hauptverteiler",
+      "en81346_class": "A",
+      "norm_ref": null,
+      "file": "en60617/elt.hvp.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "elt.uv",
+      "system": "ELT",
+      "label": "Unterverteiler",
+      "en81346_class": "A",
+      "norm_ref": null,
+      "file": "en60617/elt.uv.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "elt.meter",
+      "system": "ELT",
+      "label": "Drehstromzähler",
+      "en81346_class": "P",
+      "norm_ref": null,
+      "file": "en60617/elt.meter.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "elt.mcb",
+      "system": "ELT",
+      "label": "Leitungsschutzschalter",
+      "en81346_class": "F",
+      "norm_ref": null,
+      "file": "en60617/elt.mcb.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "elt.mccb",
+      "system": "ELT",
+      "label": "Leistungsschalter (MCCB)",
+      "en81346_class": "F",
+      "norm_ref": null,
+      "file": "en60617/elt.mccb.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "elt.rcd",
+      "system": "ELT",
+      "label": "Fehlerstromschutzschalter",
+      "en81346_class": "F",
+      "norm_ref": null,
+      "file": "en60617/elt.rcd.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "elt.fuse",
+      "system": "ELT",
+      "label": "Sicherung",
+      "en81346_class": "F",
+      "norm_ref": null,
+      "file": "en60617/elt.fuse.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "elt.terminal",
+      "system": "ELT",
+      "label": "Klemme",
+      "en81346_class": "X",
+      "norm_ref": null,
+      "file": "en60617/elt.terminal.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "elt.socket",
+      "system": "ELT",
+      "label": "Steckdose",
+      "en81346_class": "X",
+      "norm_ref": null,
+      "file": "en60617/elt.socket.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "elt.switch",
+      "system": "ELT",
+      "label": "Lichtschalter",
+      "en81346_class": "Q",
+      "norm_ref": null,
+      "file": "en60617/elt.switch.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "elt.light",
+      "system": "ELT",
+      "label": "Leuchte",
+      "en81346_class": "E",
+      "norm_ref": null,
+      "file": "en60617/elt.light.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "elt.ad",
+      "system": "ELT",
+      "label": "Abzweigdose",
+      "en81346_class": "A",
+      "norm_ref": null,
+      "file": "en60617/elt.ad.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "ga.smgw",
+      "system": "GA",
+      "label": "Smart-Meter-Gateway",
+      "en81346_class": "A",
+      "norm_ref": null,
+      "file": "en60617/ga.smgw.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "ga.controller",
+      "system": "GA",
+      "label": "Raumcontroller",
+      "en81346_class": "A",
+      "norm_ref": null,
+      "file": "en60617/ga.controller.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "gma.heat_detector",
+      "system": "GMA",
+      "label": "Wärmemelder",
+      "en81346_class": "B",
+      "norm_ref": null,
+      "file": "en60617/gma.heat_detector.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "gma.bmz",
+      "system": "GMA",
+      "label": "Brandmeldezentrale",
+      "en81346_class": "A",
+      "norm_ref": null,
+      "file": "en60617/gma.bmz.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "ga.ddc",
+      "system": "GA",
+      "label": "Gebäudeleittechnik-Station (DDC)",
+      "en81346_class": "A",
+      "norm_ref": null,
+      "file": "en60617/ga.ddc.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "gma.smoke_detector",
+      "system": "GMA",
+      "label": "Rauchmelder",
+      "en81346_class": "B",
+      "norm_ref": null,
+      "file": null,
+      "format": "svg",
+      "status": "missing",
+      "license": null
+    },
+    {
+      "id": "ga.sensor",
+      "system": "GA",
+      "label": "Raum-/CO2-Sensor",
+      "en81346_class": "B",
+      "norm_ref": null,
+      "file": null,
+      "format": "svg",
+      "status": "missing",
+      "license": null
+    }
+  ]
+}

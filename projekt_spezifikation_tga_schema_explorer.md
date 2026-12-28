@@ -1,0 +1,314 @@
+# Projekt-Spezifikation: TGA-Schema-Explorer
+
+Browserbasiertes Text-to-Diagramm- und Auswertungs-Werkzeug für attributierte Gebäudestrukturen (Hauptverteiler, Unterverteiler, Abzweigdosen, Endelemente) ohne 3D-Geometrie – gewerkeübergreifend für Elektro (`ELT`), Gefahrenmeldeanlage (`GMA`, mit Brandmeldezentrale `BMZ`), Gebäudeautomation (`GA`) und Brandschutz/Sicherheit (`BRAND`).
+
+## 1. Ziel & Architektur
+
+- **Einsatzszenario:** Statisches Web-Frontend für den Betrieb auf **Uberspace** (kein Datenbank-Zwang, keine externen Runtime-CDN-Abhängigkeiten).
+- **Stack:** Vite + TypeScript (Vanilla), `elkjs` (`0.13.0`), YAML-Parser (`yaml`), JSON-Schema-Validierung (Ajv), Unit-Tests mit Vitest.
+- **Single Source of Truth:** Flat-Files (`project.yaml` / `project.json`) im Browser geladen und bearbeitet, optional mit `localStorage`-Autosave.
+- **Nachhaltige Symbol-Bibliothek:** Trennung von Projektdaten und einem wachsenden, lokal gepflegten Symbol-Katalog (`public/symbols/manifest.json` + SVGs/PNGs).
+- **Spätere Erweiterung (optional):** Kleines Backend über ein Uberspace Web-Backend, falls serverseitiges Speichern/Versionieren gewünscht ist.
+- **Grundprinzipien der Domäne (ab M2.5):**
+  - **Raum und Technik sind getrennt.** Die räumliche Struktur (Gebäude → Geschoss → Raum) liegt in `spaces`; die technische Struktur (`parent_id`) verbindet nur Betriebsmittel desselben Gewerks.
+  - **Gewerke sind getrennt.** `ELT`, `GMA`, `GA`, `BRAND` und `COMMON` sind eigene Systeme; Geräte anderer Gewerke hängen nicht in fremden Verteilern. Übergänge heißen **Schnittstellen** und werden explizit modelliert.
+  - **Topologien ernst nehmen.** Offene Versorgungsbäume, geschlossene Ringe (z. B. Melderring) und Schnittstellen werden unterschieden und jeweils passend dargestellt.
+  - **Zwei Sichtweisen auf dieselben Daten:** Technikansicht (je Gewerk) und Ortsansicht (nach Raum) sind getrennte Darstellungen, keine gemeinsame Container-Verschachtelung.
+
+## 2. Datenmodell (Schema v2, Version 2.0)
+
+Das Modell trennt **Räume** (`spaces`), **technische Knoten/Betriebsmittel** (`nodes` mit `location_id`), **Ports** (Anschlüsse/Abgangsbetriebsmittel direkt am Knoten) und **Kanten** (Kabel/Leitungen inkl. Schnittstellen und Ringen). Es orientiert sich bei den Attributen an Open-BIM-Konzepten (`Pset_*`, Typ-/Instanz-Trennung, IDS-ähnliche Pflichtfeld-Prüfung) sowie an der Kennzeichnungssystematik nach **DIN EN 81346**.
+
+### 2.1 Beispiel-Struktur (`project.json`, Auszug)
+
+```json
+{
+  "meta": {
+    "project": "Beispielgebäude",
+    "version": "2.0",
+    "updated_at": "2026-12-26"
+  },
+  "spaces": [
+    { "id": "BLDG-01", "kind": "building", "name": "Bürogebäude" },
+    { "id": "EG", "kind": "floor", "parent_id": "BLDG-01", "name": "Erdgeschoss", "code": "EG" },
+    { "id": "EG-01", "kind": "room", "parent_id": "EG", "name": "Technikraum EG", "code": "EG.01" }
+  ],
+  "nodes": [
+    {
+      "id": "HVP-01",
+      "type": "HVP",
+      "system": "ELT",
+      "tag": "=ELT+EG.01-HVP01",
+      "bmk": { "function": "ELT", "location": "EG.01", "product": "HVP01" },
+      "location_id": "EG-01",
+      "name": "Hauptverteilung",
+      "symbol": "elt.hvp",
+      "ports": [
+        {
+          "id": "F1",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B25",
+          "bmk_product": "F1",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 25,
+            "poles": 3,
+            "terminal": "X1:1-3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "Z-01",
+      "parent_id": "HVP-01",
+      "type": "METER",
+      "system": "ELT",
+      "tag": "=ELT+EG.01-P1",
+      "location_id": "EG-01",
+      "name": "Drehstromzähler",
+      "symbol": "elt.meter"
+    },
+    {
+      "id": "UV-EG-01",
+      "type": "UV",
+      "system": "ELT",
+      "tag": "=ELT+EG.02-UV01",
+      "location_id": "EG-02",
+      "name": "Unterverteiler EG Nord",
+      "symbol": "elt.uv",
+      "power_w": 12000,
+      "attrs": { "voltage_v": 400, "ip_rating": "IP54" },
+      "bim_ref": { "ifc_pset": "Pset_DistributionBoardCommon" }
+    },
+    {
+      "id": "BMZ-01",
+      "type": "BMZ",
+      "system": "GMA",
+      "tag": "=GMA+EG.01-Z01",
+      "location_id": "EG-01",
+      "name": "Brandmeldezentrale",
+      "symbol": "gma.bmz"
+    }
+  ],
+  "edges": [
+    {
+      "id": "K-001",
+      "from": "HVP-01",
+      "from_port": "F1",
+      "to": "UV-EG-01",
+      "system": "ELT",
+      "tag": "W-101",
+      "cable_type": "NYM-J 5x16",
+      "length_m": 14.5,
+      "attrs": { "reserve_pct": 10 }
+    },
+    {
+      "id": "K-501",
+      "from": "BMZ-01",
+      "to": "DET-EG-01",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-501",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 18.0
+    },
+    {
+      "id": "K-401",
+      "from": "HVP-01",
+      "from_port": "F6",
+      "to": "BMZ-01",
+      "system": "ELT",
+      "role": "supply",
+      "tag": "W-901",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5
+    }
+  ]
+}
+```
+
+Die Beispieldaten (`src/data/examples/project.yaml` / `project.json`) werden mit `node scripts/generate-example.mjs` aus einer Quelle erzeugt und umfassen ein **Bürogebäude mit 40 Räumen auf zwei Geschossen**: 43 `spaces` (1 Gebäude `BLDG-01`, 2 Geschosse `EG`/`OG`, 40 Räume `EG-01`…`EG-20` und `OG-01`…`OG-20` mit Codes `EG.01`…`OG.20`), **215 Geräte, 214 Kanten und 26 Ports**. Das **ELT-Feldszenario** steckt in `AD-OG-01` (Kind von `UV-OG-01`, Abgang F5 `MCB B16` mit `attrs.terminal: "X1:13-15"`): vier 3er-Steckdosen (`S-OG-03-1/2`, `S-OG-04-1/2`, `attrs.gangs: 3`, je zwei in Büro OG und Besprechung OG), zwei Schalter→Leuchte-Zweige (`SW-OG-03 → L-OG-03`, `SW-OG-04 → L-OG-04`). Alle 26 Beispielports sind gebündelte Abgangsports (`HVP-01` F1–F6: 4 × `MCB B25`, F5 `RCD 40A/0.03A`, F6 `MCB B10`; je `UV` F1–F5: je 5 × `MCB`; zusammen 25 × `MCB`, 1 × `RCD`) mit `attrs.terminal`; reine `TERMINAL`-/`FUSE`-Ports kommen in den Beispieldaten nicht vor. Ring `L1` ist ein geschlossener Melderring mit 41 Geräten/41 Kanten am `BMZ-01`; die GA umfasst `DDC-01` mit `SMGW-01`, acht Raumcontrollern (`CTRL-EG/OG-01..04`) und 16 Sensoren (26 Geräte / 25 Kanten).
+
+### 2.2 Pflichtfelder, Hierarchie & DIN EN 81346-BMK-Logik
+
+- **Räume (`spaces`):** `id`, `kind` (`building` | `floor` | `room`), `name`; optional `parent_id`, `code`, `attrs`.
+  - Strikt dreistufige Raumhierarchie: `building` hat kein `parent_id`; `floor` hängt unter einem `building`; `room` hängt unter einem `floor`. Fehlende, unbekannte oder falsch gekindete Eltern sowie Zyklen sind Fehler.
+  - `code` dient als Kurzkennung in Diagrammen und BMK (z. B. `EG.01`); ohne `code` wird die Raum-ID verwendet.
+- **Knoten-Pflichtfelder (`nodes`, nur Betriebsmittel):** `id`, `type` (`HVP`, `UV`, `METER`, `SMGW`, `AD`, `SOCKET`, `SWITCH`, `LIGHT`, `SENSOR`, `CONTROLLER`, `DETECTOR`, `BMZ`), `system` (`ELT`, `GMA`, `GA`, `BRAND`, `COMMON`), `location_id`.
+  - `location_id` muss auf einen Raum (`space.kind === 'room'`) verweisen. Räume sind keine technischen Knoten; `BLDG`/`LEVEL` sind keine Knotentypen mehr.
+  - `tag`, `bmk`, `name`, `symbol`, `ports`, `power_w` und `bim_ref` sind optional. Fehlt `tag`, wird er aus der BMK abgeleitet (`=Funktion+Ort-Produkt`); die BMK-Vorschau wird nach denselben Regeln berechnet.
+- **Technische Hierarchie (`parent_id`):** Nur innerhalb desselben Gewerks erlaubt (Eltern- und Kindknoten müssen dasselbe `system` haben). Sie bildet Baugruppen ab (z. B. `Z-01` in `HVP-01`, Melder in `BMZ-01`), niemals Gebäude oder Geschosse. `parent_id` darf nicht auf sich selbst zeigen; Zyklen werden erkannt.
+- **BMK-Struktur:** `bmk: { function, location, product }` bildet die Aspekte nach **DIN EN 81346** (`=Funktion`, `+Ort`, `-Produkt`) ab. Fallback: Funktion = `node.system`, Ort = `space.code` (bzw. Raum-ID), Produkt = `node.id`; explizites `bmk`/`tag` hat Vorrang. Tag und BMK werden in der Ansicht als `=Funktion+Ort-Produkt` gezeigt.
+- **Referenz-Tabelle Kennbuchstaben (`src/data/en81346_classes.json`):** Mitgelieferte Nachschlagetabelle für gängige Kennbuchstaben (z. B. `A` Baugruppen/Systeme inkl. `HVP`, `UV`, `AD`, `BMZ`, `B` Sensoren/Umformer, `E` Beleuchtung/Strahler für `LIGHT`/Leuchten, `F` Schutzgeräte, `K` Relais/Schütze, `P` Zähler/Messgeräte, `Q` Starkstrom-Schaltgeräte, `T` Transformatoren, `W` Leitungen/Kabel, `X` Klemmen/Stecker).
+- **Optionale Ports am Knoten (`ports`):** Beschreiben Anschlussstellen oder Abgangsbetriebsmittel (z. B. `MCB`, `RCD`, `FUSE`, `TERMINAL`) mit `id`, `direction` (`in`/`out`/`inout`), `device_type`, knapper Anzeige-`label` (z. B. `B16`, `X1:3`), optionalem `bmk_product`, optionalem `symbol` und beliebigen `attrs`. Ein Port darf Gerät und Klemme bündeln (z. B. `F5`: `device_type: MCB`, `attrs.terminal: "X1:13-15"`); getrennte Klemmenports (`X1`, `X2`) bleiben optional – es besteht kein Doppelport-Zwang. Die Beispieldaten nutzen ausschließlich diese Bündelung; `TERMINAL` und `FUSE` bleiben schemaoptional. Port-IDs sind je Knoten eindeutig.
+- **Kanten-Pflichtfelder (`edges`):** `id`, `from`, `to`, `system`, `cable_type`, `length_m`; optional `from_port`, `to_port`, `tag`, `role` (`power` | `data` | `supply` | `other`), `ring_id`, `attrs`.
+  - `system` ist das Kabel-/Gewerkesystem und muss dem System des `from`-Knotens entsprechen. Eine Kante zwischen verschiedenen Gewerken ist eine **Schnittstelle** (Kabelsystem = abgehendes System); die Rolle sollte `supply` (oder eine passende Rolle) sein, fehlt sie, meldet die Validierung `W_INTERFACE_ROLE_MISSING`.
+  - `from`/`to` müssen existieren (unbekannte Endpunkte sind Fehler); Selbstschlaufen (`from === to`) sind unzulässig. `from_port`/`to_port` müssen am jeweiligen Knoten existieren.
+- **Ringe:** Alle Kanten eines geschlossenen Rings tragen dieselbe `ring_id` (z. B. `L1`). Regeln: alle Kanten des Rings im selben Gewerk, gültige Endpunkte, jeder Ringknoten hat Grad 2, der Ring ist zusammenhängend, mindestens 2 Kanten, keine Selbstschlaufen. Alle Ringkanten sind gleichwertige Leitungen; die Traversierungsreihenfolge ab Anker dient nur der kompakten Darstellung und zeichnet keine Kante aus. Ein gültiger Ring erzeugt den Hinweis `I_RING_VALID`; ein nicht als Ring markierter Versorgungszyklus die Warnung `W_UNMARKED_CYCLE` (Daten-/Meshtopologien bleiben davon unberührt). Ringe werden im Layout als Ringkette dargestellt (siehe 4.1); Ringe mit externen Verbindungen oder nicht einfache/geschlossene Zyklen fallen auf das reguläre ELK-Routing zurück.
+- **Weitere Prüfungen:** doppelte Knoten-/Raum-IDs, doppelte Tags/BMKs, BMK-/Klassenkonflikte, unbekannte Symbol-IDs, fehlende Pflichtattribute, Zyklen in der technischen `parent_id`-Hierarchie.
+- **Gewerke-Profile (optional/validierbar):** z. B. `ELT` (`power_w`), `GMA` (`loop`, `address`), `GA` (`datapoint_id`).
+
+### 2.3 Wachsende Symbol-Bibliothek (`symbols/manifest.json`)
+
+Symbole sind **reine Informations-Icons** innerhalb von Knoten- oder Port-Boxen – sie ersetzen keinen Schaltplan und benötigen **keine pixelgenauen Kanten-Ankerpunkte**. Das Layout bleibt dadurch vollständig robust.
+
+```json
+{
+  "version": "1.0",
+  "symbols": [
+    {
+      "id": "elt.mcb",
+      "system": "ELT",
+      "label": "Leitungsschutzschalter",
+      "en81346_class": "F",
+      "norm_ref": null,
+      "file": "en60617/elt.mcb.svg",
+      "format": "svg",
+      "status": "present",
+      "license": "custom/own"
+    },
+    {
+      "id": "gma.smoke_detector",
+      "system": "GMA",
+      "label": "Rauchmelder",
+      "en81346_class": "B",
+      "norm_ref": null,
+      "file": null,
+      "format": "svg",
+      "status": "missing",
+      "license": null
+    }
+  ]
+}
+```
+
+- **Bestand (M2.5):** 19 Manifest-Einträge: 17 vorhandene lokale SVGs (neu: `elt.ad` Abzweigdose und `elt.light` Leuchte), 2 bewusst fehlende (`gma.smoke_detector`, `ga.sensor`), 3 ungenutzte Symbole (`elt.mccb`, `elt.fuse`, `elt.terminal`).
+- **Kein Erfinden von Normnummern:** `norm_ref` ist ein redaktionelles Metadatum für verifizierte Verweise aus den eigenen Normenunterlagen und in den Beispieldaten bewusst `null`.
+- **Platzhalter-Logik (First-Class-Feature):** Fehlt eine Symbol-Datei (`status: "missing"` oder Ladefehler), rendert das Tool einen gut erkennbaren **textlichen Platzhalter** (gestrichelter Rahmen im Icon-Slot mit BMK-Kennbuchstaben und Kurzlabel/Tooltip, z. B. `TODO: -B / Rauchmelder`), statt leer zu bleiben oder abzustürzen.
+- **Stückweiser Aufwuchs:** Fehlende SVGs/PNGs lassen sich schrittweise über den Datei-Ordner (`symbols/`) ergänzen oder direkt im Browser-Tab „Symbole“ zuweisen und als aktualisiertes Manifest herunterladen.
+
+## 3. Kernfunktionen
+
+### 3.1 Ansichten & UI (M2/M2.5)
+
+- **Kopfzeile:** Ansichtsschalter **Technik / Ort**, Validierungs-Badge und Button **„Daten & Prüfung“**.
+- **Technikansicht (`#technik/<GEWERK>`):**
+  - Register für `ELT`, `GMA`, `GA`, `BRAND` mit Geräte-/Kabelzahlen und Hinweisen zu ausgehenden Schnittstellen; leere Gewerke zeigen einen Hinweis mit Filter-Reset.
+  - Links: Einstellungen (Symbole, Kantenbeschriftung, Schnittstellen-Overlay), Port-Details (`Voll`/`Punkt`/`Aus`), **Layout-Umschalter** (`Fläche 2D` Standard / `Klassisch (ELK)` Fallback), Layout-Richtung (`Auto`/`↓ Vertikal`/`→ Horizontal`, nur im ELK-Fallback sichtbar), Elementtyp-Filter, Gruppen-Zuklappen, Filter-Reset, Symbolhinweis.
+  - Mitte: SVG-Canvas (Pan & Zoom, `Einpassen`, `1:1`) mit deterministischem **Flächenlayout** des aktiven Gewerks (Standard) bzw. klassischem ELK-Layered-Fallback. Keine Gebäude-Container; Raumkennungen stehen als Untertitel an den Karten. Im Flächenlayout gibt es **keine sichtbare Verschachtelung**: Jede Karte (`HVP`, `UV`, `AD`, `SWITCH`, `BMZ`, …) ist eine eigenständige Karte in Normalgröße, Gruppen existieren nur als unsichtbare, räumlich wirksame Bereiche mit Ankerkarte oben links.
+  - Karten zeigen BMK/Tag, Name, Typ/Raum, Symbol bzw. Platzhalter, Ports mit Label/Mini-Symbol und Schnittstellen-Badges (`→ GMA · BMZ-01`). Strukturkarten tragen in Fläche 2D am Kartenfuß eine Struktur-Leiste mit Badge (`N Elemente`) und Zuklapp-Schalter; die Portleiste sitzt unten mittig (24 px Reserve, auf- und zugeklappt). Ein Klick auf ein Badge wechselt ins Zielgewerk und wählt den Gegenknoten aus.
+  - **Schnittstellen-Overlay:** blendet Geisterkarten der Gegenstellen (gestrichelt, mit `↗ Gewerk · Raum`) und gestrichelte Schnittstellenkanten ein; Klick auf eine Geisterkarte wechselt ins andere Gewerk. In Fläche 2D stehen die Geisterkarten in einer äußeren Gruppe „Schnittstellen“ rechts neben dem Wurzelbereich.
+  - **Ringe:** geschlossene, einfach verbundene Ringe werden als **Ringkette** dargestellt: Der Ankerknoten (bevorzugt `BMZ`) ist eine eigenständige Karte oben links, die übrigen Ringgeräte liegen als Serpentinen-Raster im Ringblock innerhalb des unsichtbaren Bereichs des Ankers (im ELK-Fallback in einer Platzhalterbox; Beispieldaten: Ring `L1` mit 41 Geräten, davon 40 Melder). Alle Ringketten-Kanten sind gleichwertige Kanten (`kind: 'edge'`) mit normaler Linienstärke; nur die schließende Kante wird aus Routing-Gründen außen herumgeführt. Mehrere Ringe können sich denselben Anker teilen.
+  - **Integrierte Komponenten:** Kantenlose, sichtbare Blattkinder werden als kompakte, auswählbare Zeile in ihrer Elternkarte dargestellt (z. B. `Z-01` Drehstromzähler in `HVP-01`) statt als freie Karte im Layout zu schweben; die Elternkarte wächst um den Zeilenbereich, die Zeile verschwindet beim Zuklappen bzw. Herausfiltern.
+  - Rechts: Inspektor mit Projektübersicht (Kennzahlen, sichtbare/ausgeblendete Elemente, Legende) bzw. Details zu Knoten, Port oder Kante inklusive Navigation (technische Kinder/Eltern, Schnittstellen-Sprunglinks, Ringkanten).
+- **Ortsansicht (`#ort`):**
+  - Deterministisches Raster **Gebäude → Geschoss → Raum** mit Geräten je Raum, eingefärbt nach Gewerk (Symbol/Platzhalter); keine Ports, standardmäßig **keine Kabel**.
+  - Seitenleiste: Symbole, **Kabel anzeigen**, Gewerke-, Geschoss- und Elementtyp-Filter, Filter-Reset.
+  - Mit Kabeln werden die Kanten orthogonal innerhalb der Container geführt (Schnittstellenkabel gestrichelt).
+  - Geräte sind auswählbar; der Inspektor zeigt dieselben Knotendetails wie in der Technik.
+- **Dashboard (`#diagnose`, „Daten & Prüfung“):**
+  - Validierungsstatus und Befundliste (Schwere, Code, Meldung, Pfad), Kennzahlen (Geräte, Kanten, Ports, Räume/Spaces, Ringe, Schnittstellen, Symbole), Verteilung nach Gewerk.
+  - Raumhierarchie aus `spaces` (mit Code und Gerätezahl), technische Strukturbäume je Gewerk, Kantentabelle (inkl. Rolle, Ring, Schnittstelle), Symbolbibliothek (Status, Verwendungen, Datei), BMK-Tabelle (Gerät, Typ, Raum, Tag, Tag-Quelle, BMK, Quelle, Klasse).
+  - „← Zurück zum Diagramm“ führt zu `#technik/ELT`.
+- **Routing:** `#technik/<GEWERK>` (Standard `#technik/ELT`), `#ort`, `#diagnose`; `#diagram` und unbekannte Routen fallen auf `#technik/ELT` zurück. Routenwechsel aktualisieren den Hash ohne Seiten-Reload.
+- **Der Editor (Split-View mit YAML/JSON) sowie der Symbole- und Reports-Tab folgen in Meilenstein 3** (siehe Abschnitt 5).
+
+### 3.2 Ebenen- & Zweig-Steuerung
+
+- **Filter:** Technik filtert nach Elementtypen (Trefferzahlen global); Ort filtert nach Gewerken, Geschossen und Elementtypen. Ausgefilterte Knoten und Kanten verschwinden sofort; die Seitenleiste zeigt Trefferzahlen, die Statuszeile ausgeblendete Elemente.
+- **Collapse/Expand (Technik):** Komplexe Betriebsmittel (`HVP`, `UV`, `AD`, …) und Gruppen lassen sich zuklappen; eingebaute Kindknoten (inkl. integrierter Zeilen wie `Z-01`), der Bereich der Nachfahren und deren Kanten verschwinden, die Karte wird kompakt und zeigt einen Zähler (z. B. `UV-EG-01`: „35 Elemente eingeklappt“, `HVP-01`: „147 Elemente eingeklappt“). In Fläche 2D zeigt die Struktur-Leiste am Kartenfuß Badge (`N Elemente`) und Zuklapp-Schalter; zugeklappt erscheinen Aufklapp-Pfeil und Zähler. „Verteiler zuklappen“ / „Alles aufklappen“ in der Seitenleiste.
+- **Port-Detailtiefe (Technik):** *Voll* (Label + Mini-Symbol), *Punkt* (12 × 12) oder *Aus* (Kanten enden direkt am Knoten). Ports behalten ihre reservierte Breite, damit „Symbole anzeigen“ ohne Verschiebung der Kanten schaltet. In Fläche 2D reserviert jede Karte mit Ports unten 24 px Portleiste (Ports mittig, auch zugeklappt); im ELK-Fallback sitzen Ports an der Kartenaußenkante. Ein Port bündelt Gerät und Klemme (z. B. `F5` mit `attrs.terminal`); die Beispieldaten nutzen nur solche gebündelten Abgangsports (26: 25 × `MCB`, 1 × `RCD`), getrennte Klemmenports (`X1`, `X2`) bleiben optional.
+- **Layout-Richtung (Technik, nur ELK-Fallback):** `Auto` berechnet vertikale und horizontale Anordnung und wählt die für das aktuelle Seitenverhältnis der Zeichenfläche passendere; manuell `↓ Vertikal` oder `→ Horizontal`. In Fläche 2D ist die Richtungssteuerung ausgeblendet.
+- **Kantenbeschriftung (Technik):** kompakte kartenlose Annotationen (Tag fett, darunter Kabeltyp · Länge) für alle sichtbaren Leitungen einschließlich Ringketten-Kanten (auch der schließenden Kante). In Fläche 2D werden volle Labels nur kollisionsfrei entlang des Pfads platziert (keine Überlappung mit Karten oder anderen vollen Labels, innerhalb des Kartenrahmens); sonst erscheint eine Tag-Pille mit Tooltip. Im ELK-Fallback reserviert ELK den Label-Platz. Umschalten der Beschriftung ist Teil des Layoutschlüssels und löst ein Relayout aus; in Fläche 2D bleibt die Kartengeometrie dabei unverändert. Kabeltyp und Länge stehen zusätzlich im Inspektor.
+
+### 3.3 Symbole-Tab (Bibliotheks-Manager, M3)
+
+- Tabellarische Übersicht aller in `manifest.json` und im aktuellen Projekt referenzierten Symbol-IDs.
+- Status-Filter (`ok`, `missing`, `unused`), Vorschau in den Gewerkefarben (`currentColor`).
+- **Nachliefern im Browser:** Upload/Zuordnung einer lokalen `SVG`-/`PNG`-Datei zu einer `missing`-ID, Vorschau im Canvas und Download der aktualisierten `manifest.json`.
+
+### 3.4 Live-Auswertungen (Reports-Tab, M3; Basis im Dashboard vorhanden)
+
+- **Kabelliste:** Summe `length_m` (netto und inkl. Reservezuschlag) gruppiert nach `system` und `cable_type`, inklusive Ring- und Schnittstellenkennzeichnung.
+- **Leistungsbilanz:** Rekursive Summation von `power_w` entlang der Versorgungsbäume bis zu `UV` und `HVP` (Schnittstellenversorgung berücksichtigen).
+- **Stückliste:** Anzahl der Knoten (inkl. eingebauter Komponenten) sowie der Ports gruppiert nach `system`, Raum (`location_id`/`spaces`-Pfad) und `type`/`device_type`.
+- **Missing-Symbols-Report:** Liste aller im Projekt genutzten Knoten/Ports, deren Symbol noch auf einen Platzhalter fällt (mit `symbol`-ID, `en81346_class`, `norm_ref` und Verwendungszähler).
+- **Qualitäts-Checks (IDS-light):** doppelte `tag`s/BMKs, BMK-Kennbuchstabe passt nicht zum `type`/`device_type`, verwaiste Kanten, fehlende Pflichtattribute, Raum-/Systemkonflikte, unmarkierte Zyklen, fehlerhafte Ringe.
+
+### 3.5 Exporte (M4)
+
+- Aktuell gefilterte Ansicht als **SVG** (referenzierte Symbole optional eingebettet, damit die Datei eigenständig bleibt)
+- Auswertungstabellen & Missing-Symbols-Report als **CSV**
+- Gesamt- oder Teilgraph als **GraphML**
+- Projektdatei als **JSON** / **YAML** sowie aktualisiertes **`manifest.json`**
+
+## 4. Layout-Regeln (`elkjs` + eigene Module)
+
+### 4.1 Technikansicht
+
+**Standard: Deterministisches Flächenlayout („Fläche 2D“, `aspect2d`)**
+
+- **Grundprinzip:** Gleiche Daten ergeben exakt dieselben Positionen; die Reihenfolge ist stabil nach BMK/Tag bzw. `id` sortiert. **Alle Knoten (`HVP`, `UV`, `AD`, `SWITCH`, `BMZ`, …) sind eigenständige Karten in Normalgröße** und werden einheitlich über `renderTechnikNode` gerendert (Klasse `node-leaf`, Strukturkarten zusätzlich `node-leaf--structure`). Es gibt **keine sichtbare Verschachtelung** (keine `.node-container`, keine Karten in Karten). Fachliche Gruppen existieren nur als unsichtbare, rein räumlich wirksame `region`-Rahmen.
+- **Unsichtbare Bereiche & Packung:** Jeder Strukturknoten mit sichtbaren Kindern oder Ringblock besitzt eine `region`: Ankerkarte **oben links**, Kinder bzw. Kindergruppen rechts oder darunter. `packGrid` packt mit fester Zellbreite/-höhe, prüft Spaltenzahlen `1…n` und bewertet die log-Abweichung vom Ziel-Seitenverhältnis (Tie-Break: kleinere Fläche, dann mehr Spalten); pro Region werden die Varianten „unter dem Anker“ und „neben dem Anker“ verglichen. Geschwisterbereiche überlappen sich nie; Nachfahren liegen vollständig im Bereich ihres sichtbaren Elternteils. Abstände: `ROOT_PAD = 28`, `GUTTER = 36` (Korridore für Leitungen), `REGION_PAD = 12`, `ROUTE_CLEARANCE = 10` (Lot-Stub-Länge und Mindestabstand zu Karten), `BEND_PENALTY = 40`, `MIN_SEGMENT_LENGTH = 10` (Mindestlänge jedes Segments), `ANCHOR_MARGIN = 12`, `ANCHOR_SPACING = 12`, `ROUTE_MIN_PARALLEL = 8`, `SOFT_OCCUPANCY_PENALTY = 8`, `SIDE_SELECTION_BEND_PENALTY = 80`, `SIDE_SELECTION_CANDIDATES = 6`, `SIDE_LOAD_PENALTY = 220`.
+- **Ziel-Seitenverhältnis:** Automatisch `clamp(canvasAspect, 1.3, 1.85)` aus der Zeichenfläche, Fallback `1.414` bei ungültigem Wert. `targetAspectRatio` ist nur intern für Tests/Export vorgesehen, es gibt keinen UI-Regler. Abnahme: „1 HVP + 3 UVs mit je 15–30 Endelementen“ rendert ohne Überlappungen mit Gesamt-Seitenverhältnis zwischen `1,1` und `2,0` – geprüft für automatisches Ziel sowie `1.77`, `1.3` und `1.85`.
+- **Kanten-Routing (globales Gassenraster):** Das Flächenlayout routet alle sichtbaren Kanten über das eigene Modul `lane-router.ts` statt über Bereichsportale. `buildLaneGrid` erzeugt ein globales orthogonales Raster aus den um `ROUTE_CLEARANCE` aufgeblähten Kartenkanten, Mittellinien der Korridore zwischen Karten (24–120 px Lücke, bis zu 4 Spuren mit ≥ 8 px Abstand), äußeren Randspuren und den Stub-Endpunkten aller Anschlüsse; **alle Karten sind Hindernisse**. Die Belegung (`addPathToOccupancy`) sperrt belegte Spuren inklusive `ROUTE_MIN_PARALLEL`-Puffer, sodass keine kollinearen Überlappungen und keine zu engen Parallelen entstehen. Der 4-Richtungs-A* (`createLaneRouter`) springt zwischen Knicken mindestens `MIN_SEGMENT_LENGTH`, bestraft Richtungswechsel mit `BEND_PENALTY`, bevorzugt Korridor-Mittellinien und bricht Kosten-Gleichstände deterministisch über Zustandsindizes. Die Seitenpaar-Auswahl (`selectSidePairs`) probiert je Kante bis zu `SIDE_SELECTION_CANDIDATES` Seitenkombinationen auf einem gemeinsamen Auswahlraster (mit gecachten Routenkosten, `SIDE_SELECTION_BEND_PENALTY = 80` und `SIDE_LOAD_PENALTY` bei Überlast einer Seite); feste Ports bleiben unverändert. `planAttachments` spreizt Mehrfachseiten nach Zielkoordinate mit mindestens 12 px Abstand, schützt feste Ports, richtet Einzelachsen auf den Gegenanschluss aus (0-Knick-Geradlinien) und setzt Lot-Stubs auf die aufgeblähte Hindernisgrenze (≥ 10 px, erste/letzte Segmente senkrecht). Routenreihenfolge: Ring-Öffnungs-/Schließkanten, Baumkanten, restliche Kanten, Overlay. Gelingt die harte Belegung nicht, folgt ein weicher Ausweichlauf (`SOFT_OCCUPANCY_PENALTY = 8`) und als Notfall `minSegment = 2`; auf den Beispieldaten (ELT 146, GMA 41, GA 25 Kanten) greift kein Fallback.
+- **Routing-Qualität (Stufe 4, geprüft in `tests/routing.test.ts`):** Auf ELT/GMA/GA gilt: kein Segment näher als 1 px an einer Kartenkante außer dem eigenen Lot-Stub; erster/letzter Abschnitt senkrecht zur Karte bzw. vertikal am Port, Stub ≥ 8 px; keine kollinearen Überlappungen, Parallelenabstand ≥ 6 px; keine Segmente < 10 px; Detour-Faktor ≤ 1,4 gegen den kürzesten hindernisfreien orthogonalen Weg zwischen denselben Stub-Punkten; durchschnittliche Knickzahl ≤ 1,5; eindeutige Anschlusspunkte; Labels kollisionsfrei; deterministische Geometrie. Gemessen gegen den kürzesten hindernisfreien Weg zwischen denselben Stub-Punkten: ELT Ø 1,075 Knicke (Detour Ø 1,009, max 1,358), GMA Ø 0,024 (Detour 1,0), GA Ø 1,16 (Detour Ø 1,006, max 1,101). Öffnungs- und Schließkante des Ringblocks sowie Overlay-Kanten laufen über dasselbe Gassenraster; die inneren Ringkanten behalten ihre Ringgeometrie. Keine Kante durchquert eine fremde Karte.
+- **Kartenmaße & Struktur-Leiste:** `measureNodeCard` berücksichtigt Titel, Untertitel, Symbol, volle Portbreite, ggf. Schnittstellen-Footer und integrierte Zeilen. Strukturkarten tragen am Kartenfuß eine **Struktur-Leiste** (`GROUP_BAR_HEIGHT = 28`) mit Badge („N Elemente“) und Zuklapp-Schalter (`data-action="toggle-collapse"`); darüber ggf. eingebettete Zeilen (z. B. `Z-01` in `HVP-01`), darunter der Schnittstellen-Footer. Karten mit Ports reservieren ganz unten **24 px Portleiste** (`PORT_BAR_HEIGHT`) – aufgeklappt wie zugeklappt; die Ports sitzen mittig. Beim Zuklappen verschwindet die `region` der Nachfahren samt Nachfahrenkarten und Kanten, die Karte wird kompakt und zeigt Aufklapp-Pfeil sowie „N Elemente eingeklappt“ (z. B. `HVP-01`: „147 Elemente eingeklappt“, `UV-EG-01`: „35 Elemente eingeklappt“).
+- **Integrierte Komponenten:** Kantenlose, sichtbare Blattkinder (z. B. `Z-01` in `HVP-01`) werden nicht als eigene Karte geführt, sondern als anklickbare `data-node-id`-Zeile in der Elternkarte gerendert; die Elternkarte wächst entsprechend.
+- **Schnittstellen:** Ausgehende/ankommende Badges stehen direkt an der Karte (unabhängig vom Overlay). Das Overlay legt eine äußere Gruppe `Schnittstellen` (`kind: 'interface'`) rechts neben den Wurzelbereich und platziert Geisterkarten der Gegenstellen darin; Overlay-Kanten sind gestrichelt, orthogonal und unbeschriftet.
+- **Ringe:** `detectRings` prüft Grad 2, Zusammenhang und System; `layoutRingChain` legt die Ringkette mit Serpentinen-Raster an (Spaltenzahl per Aspekt-Suche `1…min(10, m)` gegen das begrenzte Canvas-Seitenverhältnis 0,8–2,4, sodass 30–50+ Melder kompakt umbrochen werden; Beispieldaten: Ring `L1` mit 41 Geräten, davon 40 Melder). Der Ankerknoten (bevorzugt `BMZ`, sonst kleinste ID) bleibt eine Karte; im Flächenlayout liegt der Ringblock innerhalb des unsichtbaren Bereichs des Ankers. Alle Ringketten-Kanten sind normale Kanten (`kind: 'edge'`) ohne hervorgehobene Sonderrolle; die schließende Kante wird nur aus Routing-Gründen außen am Block entlanggeführt. Mehrere Ringe dürfen sich denselben Anker teilen. Ringe mit externen Verbindungen oder nicht einfache/geschlossene Zyklen fallen auf das reguläre Routing zurück.
+- **Kantenbeschriftung:** Volle Labels (Tag fett, darunter Kabeltyp · Länge) werden entlang des orthogonalen Pfads über `labelCandidatesOnPath` platziert und nur akzeptiert, wenn sie weder Karten noch andere volle Labels überlappen und innerhalb des Kartenrahmens (12 px Rand) bleiben – so bläht kein einzelnes Label die Gesamt-Bounds auf. Ist kein voller Platz kollisionsfrei, erscheint eine kompakte Tag-Pille mit Tooltip. Ringketten-Kanten werden wie jede andere Leitung beschriftet. `labelBox`/`labelMode` werden gespeichert und von `computeBounds` einbezogen; nur Overlay-Kanten bleiben unbeschriftet. `showEdgeLabels` ist Teil der Layoutoptionen; das Umschalten löst ein Relayout aus, in Fläche 2D bleibt die Kartengeometrie dabei unverändert, reines Symbol-Ausblenden ist eine Render-Schicht.
+- **Farbcodierung** nach `system` (`ELT`, `GMA`, `GA`, `BRAND`, `COMMON`) über CSS-Variablen. Das Symbol bzw. der Platzhalter sitzt in festem Info-Icon-Slot innerhalb der Karte; Port-Detailgrade ändern nur die Darstellung, nicht die reservierte Breite.
+
+**Klassischer Fallback („Klassisch (ELK)“, `elk`)**
+
+- **Flaches ELK-Layout je Gewerk:** `layered`, orthogonal (`elk.edgeRouting: ORTHOGONAL`), ohne Container für Gebäude/Geschosse/Räume; technische `parent_id`-Beziehungen dienen als Hierarchie-/Schichtinformation. Die Renderer-Ebene bleibt dieselbe kartenbasierte Darstellung ohne `.node-container`.
+- **Richtung:** `DOWN` oder `RIGHT`; bei `Auto` werden beide Layouts berechnet und über einen Fit-Score (`layoutFitScore`) für das aktuelle Canvas-Seitenverhältnis verglichen. Die Richtungssteuerung (`Auto`/`↓ Vertikal`/`→ Horizontal`) ist nur in diesem Modus sichtbar.
+- **Karten, Ports, Komponenten:** `measureNodeCard` und integrierte Zeilen wie oben; zugeklappte Karten wachsen passend zur Port-Zeile und zeigen einen Zähler. Abgangsbetriebsmittel sind kompakte `elkjs`-Ports an der Kartenaußenkante, Kanten docken am Port-Rand an. Integrierte Kinder sind keine ELK-Knoten, sondern Zeilen relativ zur Elternkarte.
+- **Schnittstellen & Ringe:** Overlay-Kanten zu Geisterkarten werden als gestrichelte Kanten orthogonal geroutet; im ELK-Fallback liegen Ringblöcke als Platzhalterbox (`ring:<id>`, Dummy-ELK-Kante `ring-dummy:<id>`) im ELK-Graphen, der Anker bleibt im Graphen. Ringketten-Kanten bleiben gleichwertige `edge`-Kanten; die schließende Kante wird nur außen herumgeführt.
+- **Kantenbeschriftung (ELK-Edge-Labels):** Reguläre sichtbare Kanten (auch im Ring-Fallback) erhalten im ELK-Graphen `labels: [{ id, text, width, height }]`; ELK reserviert den Platz (`elk.spacing.edgeLabel`, `elk.edgeLabels.placement: CENTER`). Zurückgelieferte Boxen werden gegen Karten, Ringboxen und andere volle Labels geprüft und als `full` gespeichert, sonst Tag-Pille am Pfadmittelpunkt. Ringketten-Kanten erhalten ihre Labels über `layoutRingChain` (bei `showEdgeLabels` mit größeren Kartenabständen); nur Overlay- und Ortskabel bleiben unbeschriftet.
+
+### 4.2 Ortsansicht
+
+- **Deterministisches Raster** ohne ELK: Geräte werden nach Raum gruppiert, Räume nach Geschoss, Geschosse nach Gebäude (Beispieldaten: 215 Geräte in 40 Räumen, 2 Geschossen und 1 Gebäude). Gerätekarten sind kompakt (164 × 56 px), Spaltenzahl je Raum richtet sich nach Geräteanzahl (1–3 einreihig, 4 als 2×2, 5–9 dreispaltig); Räume werden in Zeilen gepackt, die ein breiteres Querformat begünstigen.
+- **Container:** Gebäude, Geschoss und Raum sind rein räumliche Container mit Kopfzeile (Name, Code, Anzahl Geschosse/Räume/Geräte). Alle Geräte liegen vollständig in ihrem Raum, Räume im Geschoss, Geschosse im Gebäude.
+- **Kabel:** Nur bei **„Kabel anzeigen“** werden Projektkanten als orthogonale Leitungen (`router.ts`) um Geräte und Kopfzeilen herum geroutet und bleiben innerhalb der Container. Schnittstellenkabel erhalten eine gestrichelte Sonderklasse, Ringkabel die Ring-ID als Tooltip.
+- **Filter:** Gewerke, Geschosse und Elementtypen blenden Geräte und zugehörige Kabel aus; leere Räume/Geschosse verschwinden aus dem Raster.
+
+### 4.3 Leistung
+
+- Layouts werden je Gewerk und Modus (`aspect2d`/`elk`) getrennt und inkrementell nach Optionen gecacht; interaktive Änderungen (Auswahl, Symbol-Override) lösen kein Relayout aus. Die Kantenbeschriftung ist Teil des Layouts und löst beim Umschalten ein Relayout aus; das reine Ein-/Ausblenden der Symbole bleibt eine Render-Schicht.
+- Ziel: 300 Knoten / 400 Kanten in unter 2 Sekunden im Browser; Ortslayout mit 240 Geräten bleibt performant.
+- Der 40-Raum-Datensatz (215 Geräte / 214 Kanten, ELT 148/146, GMA 41/41, GA 26/25, Ortsansicht mit 214 Kabeln) wird in Unit-Tests und Browser-Smoke auf Laufzeit, Label-Kollisionsfreiheit, Kartenüberlappung und Kartenquerung geprüft. Das Flächenlayout ist vollständig deterministisch (auch bei permutierter Eingabe); der orthogonale Router prüft Hindernisse über Blockierungsraster und Korridore, sodass auch die Ortsansicht mit 214 Kabeln interaktiv bleibt.
+
+## 5. Meilensteine für den Coding Agent
+
+1. **Meilenstein 1 (abgeschlossen):** Vite + TypeScript, Datenmodell + Validator (inkl. `bmk`-Logik, `en81346_classes.json`, `ports`-Block und `symbols/manifest.json`), Beispieldatensatz, Dashboard.
+2. **Meilenstein 2 (abgeschlossen):** Interaktiver SVG-Renderer (ELK-Layout, Pan/Zoom, Inspektor, Filter, Collapse/Expand, kompakte Port-Darstellung, Info-Icon-Slot mit SVG/PNG-Rendering und klarem `TODO`-Platzhalter).
+3. **Meilenstein 2.5 (abgeschlossen):** Schema v2 mit getrennten `spaces` und technischer Hierarchie; getrennte Gewerke-Ansichten mit Schnittstellen-Badges, Overlay und Sprungnavigation; **deterministisches Flächenlayout „Fläche 2D“ als Standard** (eigenständige Karten ohne sichtbare Verschachtelung, unsichtbare Bereiche mit Anker oben links, Korridor-Routing ohne Kartenquerung, kollisionsfreie Labels mit Tag-Pill-Fallback, automatisches Ziel-Seitenverhältnis `clamp(canvasAspect, 1.3, 1.85)`) sowie **Layout-Umschalter** auf klassisches ELK-Layered als Fallback (Richtungssteuerung nur dort); Ringe als Ringkette (mehrere Ringe je Anker, 30–50+ Melder) aus gleichwertigen Kanten; Port-Bündelung (Gerät + Klemme) ohne Doppelport-Zwang und ohne Klemmen-/Sicherungsports in den Beispieldaten (26 Ports: 25 × `MCB`, 1 × `RCD`), in Fläche 2D mit 24-px-Portleiste unten; Struktur-Leiste mit Badge/Toggle; integrierte, auswählbare Komponentenzeilen für kantenlose Kindknoten (z. B. `Z-01` in `HVP-01`); Ortsansicht Gebäude → Geschoss → Raum mit optionalen Kabeln; ELT-Feldszenario (Abzweigdose, 4× 3er-Steckdosen, zwei Schalter→Leuchte-Zweige, Typ `LIGHT`, Symbole `elt.ad`/`elt.light`); erweitertes Dashboard; **40-Raum-/2-Geschoss-Beispieldatensatz** (215 Geräte, 214 Kanten, 26 Ports, Ring `L1` mit 41 Geräten) inkl. Generator `scripts/generate-example.mjs`; **168 Unit-Tests** in 10 Dateien + Browser-Smoke (23 Prüfungen gegen Dev-Server und statisches `dist/`).
+4. **Meilenstein 3:** YAML/JSON-Editor mit Live-Update (CodeMirror + `yaml`), Tabellen-Ansicht, **Symbole-Tab** (Status, Vorschau, lokaler Upload + Manifest-Export) und **Reports-Tab** (Kabel-, Leistungs-, Stückliste, Missing-Symbols-Report, IDS-light-Checks).
+5. **Meilenstein 4:** Import/Export (`JSON`/`YAML`, eigenständiges `SVG` mit eingebetteten Symbolen, `CSV`, `GraphML`) und statischer Build (`/dist`) für Uberspace.
+
+## 6. Akzeptanzkriterien
+
+- 300 Knoten und 400 Kanten rendern im Browser in unter 2 Sekunden.
+- Räumliche Struktur (`spaces`) und technische Hierarchie (`parent_id`) sind getrennt: In der Technikansicht gibt es keine Gebäude-Container; in der Ortsansicht liegen Geräte in ihrem Raum, Räume im Geschoss und Geschosse im Gebäude (Containment geprüft).
+- Gewerke werden getrennt gelayoutet und dargestellt; Geräte anderer Gewerke erscheinen nicht als eingebaute Kinder in fremden Verteilern. Schnittstellen sind als Badges sichtbar, per Klick navigierbar und optional als Overlay mit Geisterkarten einblendbar.
+- **Fläche 2D** ist das Standard-Techniklayout; **Klassisch (ELK)** bleibt als Fallback wählbar. In Fläche 2D sind alle Knoten eigenständige Karten in Normalgröße – keine Karten in Karten, keine `.node-container`; Gruppen existieren nur als unsichtbare, überlappungsfreie Bereiche mit Ankerkarte oben links, Nachfahren rechts/darunter. Der Aufbau ist deterministisch (identische Positionen bei gleichen und permutierten Daten), Strukturkarten tragen Badge („N Elemente“), Zuklapp-Schalter und ggf. Schnittstellen-Chips sowie eine 24-px-Portleiste unten (auch zugeklappt). Die Richtungssteuerung erscheint nur im ELK-Fallback.
+- Das Abnahme-Szenario **1 HVP + 3 UVs mit je 15–30 Endelementen** rendert vollständig ohne Kartenüberlappung und ohne Kantenquerung fremder Karten mit einem Gesamt-Seitenverhältnis zwischen **1,1 und 2,0** – geprüft für automatisches Ziel sowie Ziel `1.77` (ebenso `1.3` und `1.85`). Kanten laufen orthogonal über das globale Gassenraster und docken mit Lot-Stubs an Ports bzw. Kartenrändern an; die Bounds umfassen Karten, Ports, Kanten, Labels und Gruppen.
+- **Routing-Qualität:** Im Flächenlayout gilt für ELT, GMA und GA: keine kollinearen Überlappungen, Parallelenabstand ≥ 6 px, Mindestsegmente 10 px, Lot-Stubs ≥ 8 px, erster/letzter Abschnitt senkrecht, Wandabstand > 1 px außer Lot-Stub, Detour-Faktor ≤ 1,4 gegen den kürzesten hindernisfreien Weg zwischen den Stub-Punkten, durchschnittliche Knickzahl ≤ 1,5, eindeutige Anschlusspunkte, kollisionsfreie Labels und deterministische Routen (Test `tests/routing.test.ts`).
+- Geschlossene Ringe werden als Ringkette mit Ankerkarte und umbrochenem Serpentinen-Raster gerendert (in Fläche 2D im unsichtbaren Bereich des Ankers, im ELK-Fallback in einer Platzhalterbox); alle Ringketten-Kanten sind gleichwertige Kanten ohne hervorgehobene Sonderrolle (die schließende Kante wird nur geometrisch außen herumgeführt). Mehrere Ringe können sich einen Anker teilen, 30–50+ Melder pro Ring bleiben als Raster überschaubar; Ringe mit externen Verbindungen oder nicht einfache Zyklen fallen sicher auf das reguläre Routing zurück.
+- Technische Kindknoten (`parent_id` auf `HVP`/`UV` usw.) werden räumlich in unsichtbaren Bereichen gruppiert, aber nicht als Karten ineinander verschachtelt; kantenlose sichtbare Blattkinder (z. B. `Z-01` in `HVP-01`) erscheinen als integrierte, auswählbare Zeile in der Elternkarte, statt frei zu schweben. Beim Zuklappen verschwinden der Bereich der Nachfahren, Kinder, integrierte Zeilen und Kanten; die Karte zeigt die Anzahl eingeklappter Elemente.
+- Kanten mit `from_port`/`to_port` docken exakt am jeweiligen kompakten Port-Element an (in Fläche 2D unten mittig in der Portleiste). Ein Port darf Gerät und Klemme bündeln (z. B. `F5` mit `attrs.terminal`); die Beispieldaten nutzen ausschließlich gebündelte Abgangsports (26: 25 × `MCB`, 1 × `RCD`, alle mit `attrs.terminal`), getrennte Klemmenports bleiben optional.
+- Die Beispieldaten decken ein Bürogebäude mit **40 Räumen auf 2 Geschossen** ab (43 `spaces`, 215 Geräte, 214 Kanten, 26 Ports); Layout, Renderer, Tests und Browser-Smoke belegen, dass Technik- (ELT 148/146, GMA 41/41, GA 26/25) und Ortsansicht (40 Räume, 214 Kabel) in dieser Größe ohne Konsolenfehler, Kartenüberlappung oder unbrauchbare Laufzeit funktionieren.
+- Sichtbare Kanten der Technik tragen kompakte, zweizeilige Labels (Tag + Kabeltyp · Länge) für alle Leitungen einschließlich Ringketten-Kanten (GMA: 41 Labels). Volle Labels (`full`) werden nur kollisionsfrei platziert (weder auf Karten noch auf anderen vollen Labels, innerhalb der Layout-Bounds); ist kein voller Platz verfügbar, erscheint eine Tag-Pille (`tag`) mit Tooltip. Nur Overlay- und Ortskabel bleiben unbeschriftet. Umschalten der Kantenbeschriftung relayoutet, Symbol-Ausblenden nicht.
+- Die Beispieldaten decken das ELT-Feldszenario ab: gebündelter Abgang `F5` (`MCB B16` mit Klemme `X1:13-15`) an `AD-OG-01`, Steckdosen aus vier 3er-Steckdosen (`S-OG-03-1/2`, `S-OG-04-1/2`), zwei Schalter→Leuchte-Zweige (`SW-OG-03 → L-OG-03`, `SW-OG-04 → L-OG-04`) sowie der Knotentyp `LIGHT` mit den lokalen Symbolen `elt.ad` und `elt.light`.
+- Fehlende Symbole führen niemals zu Darstellungsfehlern, sondern zu einem erkennbaren Platzhalter (mit BMK-Kennbuchstaben/Kurztext) und erscheinen im Missing-Symbols-Report.
+- Symbole lassen sich global ein-/ausblenden, ohne dass sich Kantenverbindungen verschieben.
+- Die Ortsansicht zeigt standardmäßig keine Kabel; mit „Kabel anzeigen“ bleiben alle Kabel innerhalb der Container und werden bei Filterwechsel korrekt aktualisiert.
+- Filter- und Collapse-Aktionen aktualisieren Graph und Auswertungen ohne Seiten-Reload; `#technik/<GEWERK>`, `#ort` und `#diagnose` sind direkt aufrufbar.
+- Kabelsummen, Stücklisten (inkl. Ports) und Leistungsbilanzen stimmen exakt mit den zugrunde liegenden Daten überein.
+- Keine externen Runtime-CDN- oder Cloud-Abhängigkeiten; der Produktionsbuild läuft als statisches Verzeichnis (Uberspace).

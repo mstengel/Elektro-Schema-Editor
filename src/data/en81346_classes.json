@@ -1,0 +1,79 @@
+{
+  "version": "2.0",
+  "note": "Redaktionelle Nachschlagetabelle und Zuordnungshinweise. Die Typzuordnung ist nicht normativ und dient der Qualitätsprüfung (Warnungen).",
+  "classes": [
+    {
+      "letter": "A",
+      "label": "Baugruppen/Systeme",
+      "description": "Baugruppen, Systeme und zusammengesetzte Einrichtungen"
+    },
+    {
+      "letter": "B",
+      "label": "Sensoren/Umformer",
+      "description": "Sensoren, Melder und Umformer"
+    },
+    {
+      "letter": "E",
+      "label": "Beleuchtung/Strahler",
+      "description": "Leuchten und Strahlungsquellen"
+    },
+    {
+      "letter": "F",
+      "label": "Schutzgeräte",
+      "description": "Schutzgeräte wie Leitungsschutzschalter, Fehlerstromschutzschalter und Sicherungen"
+    },
+    {
+      "letter": "K",
+      "label": "Relais/Schütze",
+      "description": "Relais und Schütze"
+    },
+    {
+      "letter": "P",
+      "label": "Zähler/Messgeräte",
+      "description": "Zähler und Messgeräte"
+    },
+    {
+      "letter": "Q",
+      "label": "Starkstrom-Schaltgeräte",
+      "description": "Starkstrom-Schaltgeräte und Schalter"
+    },
+    {
+      "letter": "T",
+      "label": "Transformatoren",
+      "description": "Transformatoren und Netzteile"
+    },
+    {
+      "letter": "W",
+      "label": "Leitungen/Kabel",
+      "description": "Leitungen und Kabel"
+    },
+    {
+      "letter": "X",
+      "label": "Klemmen/Stecker",
+      "description": "Klemmen, Stecker und Anschlussstellen"
+    }
+  ],
+  "mappings": {
+    "nodeTypes": {
+      "HVP": "A",
+      "UV": "A",
+      "METER": "P",
+      "SMGW": "A",
+      "AD": "A",
+      "SOCKET": "X",
+      "SWITCH": "Q",
+      "LIGHT": "E",
+      "SENSOR": "B",
+      "CONTROLLER": "A",
+      "DETECTOR": "B",
+      "BMZ": "A"
+    },
+    "portDeviceTypes": {
+      "MCB": "F",
+      "MCCB": "F",
+      "RCD": "F",
+      "FUSE": "F",
+      "TERMINAL": "X"
+    }
+  }
+}

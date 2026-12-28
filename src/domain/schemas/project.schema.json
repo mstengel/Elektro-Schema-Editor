@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tga-schema-explorer.local/schemas/project.schema.json",
+  "title": "TGA-Schema-Explorer Projekt",
+  "type": "object",
+  "required": ["meta", "spaces", "nodes", "edges"],
+  "additionalProperties": false,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["project", "version", "updated_at"],
+      "additionalProperties": false,
+      "properties": {
+        "project": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "version": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "updated_at": { "type": "string", "format": "date" },
+        "description": { "type": "string" }
+      }
+    },
+    "spaces": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/space" }
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/node" }
+    },
+    "edges": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/edge" }
+    }
+  },
+  "$defs": {
+    "system": {
+      "enum": ["ELT", "GMA", "GA", "BRAND", "COMMON"]
+    },
+    "spaceKind": {
+      "enum": ["building", "floor", "room"]
+    },
+    "edgeRole": {
+      "enum": ["power", "data", "supply", "other"]
+    },
+    "nodeType": {
+      "enum": [
+        "HVP",
+        "UV",
+        "METER",
+        "SMGW",
+        "AD",
+        "SOCKET",
+        "SWITCH",
+        "LIGHT",
+        "SENSOR",
+        "CONTROLLER",
+        "DETECTOR",
+        "BMZ"
+      ]
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "space": {
+      "type": "object",
+      "required": ["id", "kind", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "kind": { "$ref": "#/$defs/spaceKind" },
+        "parent_id": { "$ref": "#/$defs/nonEmptyString" },
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "code": { "$ref": "#/$defs/nonEmptyString" },
+        "attrs": { "type": "object" }
+      }
+    },
+    "bmk": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "function": { "$ref": "#/$defs/nonEmptyString" },
+        "location": { "$ref": "#/$defs/nonEmptyString" },
+        "product": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "port": {
+      "type": "object",
+      "required": ["id", "direction", "device_type", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "direction": { "enum": ["in", "out", "inout"] },
+        "device_type": { "$ref": "#/$defs/nonEmptyString" },
+        "label": { "$ref": "#/$defs/nonEmptyString" },
+        "bmk_product": { "$ref": "#/$defs/nonEmptyString" },
+        "symbol": { "$ref": "#/$defs/nonEmptyString" },
+        "attrs": { "type": "object" }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "type", "system", "location_id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "parent_id": { "$ref": "#/$defs/nonEmptyString" },
+        "type": { "$ref": "#/$defs/nodeType" },
+        "system": { "$ref": "#/$defs/system" },
+        "location_id": { "$ref": "#/$defs/nonEmptyString" },
+        "tag": { "$ref": "#/$defs/nonEmptyString" },
+        "bmk": { "$ref": "#/$defs/bmk" },
+        "name": { "type": "string" },
+        "symbol": { "$ref": "#/$defs/nonEmptyString" },
+        "ports": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/port" }
+        },
+        "power_w": { "type": "number", "minimum": 0 },
+        "attrs": { "type": "object" },
+        "bim_ref": { "type": "object" }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["id", "from", "to", "system", "cable_type", "length_m"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "from": { "$ref": "#/$defs/nonEmptyString" },
+        "from_port": { "$ref": "#/$defs/nonEmptyString" },
+        "to": { "$ref": "#/$defs/nonEmptyString" },
+        "to_port": { "$ref": "#/$defs/nonEmptyString" },
+        "system": { "$ref": "#/$defs/system" },
+        "role": { "$ref": "#/$defs/edgeRole" },
+        "ring_id": { "$ref": "#/$defs/nonEmptyString" },
+        "tag": { "$ref": "#/$defs/nonEmptyString" },
+        "cable_type": { "$ref": "#/$defs/nonEmptyString" },
+        "length_m": { "type": "number", "minimum": 0 },
+        "attrs": { "type": "object" }
+      }
+    }
+  }
+}

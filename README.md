@@ -1,0 +1,182 @@
+# TGA-Schema-Explorer
+
+Browserbasiertes Text-to-Diagram- und Auswertungswerkzeug für attributierte Gebäudestrukturen (Elektro, GMA, Gebäudeautomation, Brandschutz/Sicherheit).
+
+Aktueller Stand: **Meilenstein 2.5 – Gewerke, Schnittstellen, Ringe & Ortsansicht** (Schema v2, getrennte Raum- und Technikhierarchie, eigene Ansicht je Gewerk, deterministisches Flächenlayout `Fläche 2D` mit eigenständigen Karten und unsichtbaren Bereichen als Standard sowie klassischer ELK-Fallback, Schnittstellen-Badges mit optionalem Overlay, Ringe als Ringkette, kollisionsfreie Kantenbeschriftung mit Tag-Pill-Fallback, Ortsansicht Gebäude → Geschoss → Raum mit optionalen Kabeln). Die Beispieldaten bilden ein **Bürogebäude mit 40 Räumen auf zwei Geschossen** ab (215 Geräte, 214 Kanten, 26 Ports) – inklusive ELT-Feldszenario mit Abzweigdose, vier 3er-Steckdosen und zwei Leuchtenzweigen. Das M1-Dashboard bleibt unter „Daten & Prüfung“ erreichbar.
+
+## Voraussetzungen
+
+- Node.js (entwickelt mit Node 26) und npm
+- Kein Backend, keine Datenbank, keine externen Runtime-CDNs
+
+## Loslegen
+
+```bash
+npm install
+npm run dev        # lokaler Entwicklungsserver
+npm test           # Unit-Tests (Vitest)
+npm run typecheck  # TypeScript-Prüfung
+npm run build      # Produktionsbuild nach dist/
+npm run preview    # dist/ lokal über Vite ausliefern
+```
+
+Der Produktionsbuild in `dist/` kann auch mit jedem anderen statischen Server ausgeliefert werden, z. B.:
+
+```bash
+python3 -m http.server -d dist 8080
+```
+
+Danach `http://localhost:8080/` öffnen. Die Seite lädt Beispieldaten und Symbol-Manifest relativ und funktioniert ohne externe Netzwerkzugriffe.
+
+## Ansichten
+
+| Route | Inhalt |
+| --- | --- |
+| `#technik/<GEWERK>` (Standard: `#technik/ELT`) | Technikansicht eines Gewerks (`ELT`, `GMA`, `GA`, `BRAND`) mit Gewerk-Registern |
+| `#ort` | Ortsansicht Gebäude → Geschoss → Raum mit Geräten und optionalen Kabeln |
+| `#diagnose` | Dashboard „Daten & Prüfung“ (Validierung, Befunde, Kennzahlen, Raum- und Gewerkebäume, Kanten, Symbole, BMK) |
+
+- Die Umschaltung **Technik / Ort** erfolgt in der Kopfzeile, die Gewerke-Register liegen über der Zeichenfläche.
+- `#diagram` und unbekannte Routen fallen auf `#technik/ELT` zurück.
+- „Daten & Prüfung“ öffnet `#diagnose`; „← Zurück zum Diagramm“ führt zurück zu `#technik/ELT`.
+- Alle Ansichten arbeiten auf denselben geladenen Daten.
+
+## Funktionsumfang
+
+### M2.5 – Gewerke, Schnittstellen, Ringe, Ortsansicht
+
+- **Gewerke als eigene Ansichten:** Jedes Gewerk (`ELT`, `GMA`, `GA`, `BRAND`) wird getrennt gelayoutet und gerendert; Geräte anderer Gewerke hängen nicht in fremden Verteilern. Die Register zeigen Geräte-/Kabelzahlen und ausgehende Schnittstellen (z. B. „Schnittstellen → GA · → GMA“).
+- **Raum vs. Technik:** Räumliche Struktur (`spaces`: Gebäude → Geschoss → Raum) ist von der technischen Hierarchie (`parent_id` nur innerhalb desselben Gewerks) getrennt. Jedes Gerät trägt seinen Raum (`location_id`) als Untertitel und im Tooltip/Inspektor; die Technikansicht enthält keine Gebäude-Container.
+- **Schnittstellen:** Kanten zwischen Gewerken werden als Schnittstelle geführt (Kabelsystem = System des abgehenden Knotens, `role: supply`). Jede Technik-Karte zeigt Badges `→ GMA · BMZ-01` bzw. `← ELT · HVP-01`; ein Klick auf Badge oder Geisterkarte wechselt ins Zielgewerk und wählt den Knoten aus. Das **Schnittstellen-Overlay** blendet Geisterkarten der Gegenstellen und gestrichelte Schnittstellenkanten ein (Standard: aus).
+- **Ringe:** Kanten mit `ring_id` werden bei geschlossenem, einfach verbundenem Ring als **Ringkette** dargestellt (z. B. GMA-Melderring `L1` mit 41 Geräten). Der Ankerknoten (bevorzugt `BMZ`) bleibt eine eigenständige Karte oben links; die übrigen Ringgeräte liegen als Serpentinen-Raster im **Ringblock** innerhalb des unsichtbaren Bereichs des Ankers (im ELK-Fallback als Platzhalterbox im ELK-Graphen). Alle Ringketten-Kanten sind fachlich und darstellerisch gleichwertige Leitungen (`kind: 'edge'`); nur die schließende Kante wird aus Routing-Gründen außen am Block entlanggeführt, ohne eigene Linienstärke, Markierung oder Sonderrolle. Mehrere Ringe können sich denselben Anker (z. B. BMZ) teilen; 30–50+ Melder pro Ring bleiben als umbrochenes Raster überschaubar. Im Inspektor erscheinen Ringkanten und Ring-ID. Ringe mit externen Verbindungen oder nicht einfache/geschlossene Zyklen fallen auf das reguläre ELK-Routing zurück.
+- **Technik-Layout (Fläche 2D, Standard):** Deterministisches 2D-Flächenlayout je Gewerk – gleiche Daten ergeben exakt dieselben Positionen, stabile Reihenfolge nach BMK/Tag bzw. `id`. **Alle Knoten (`HVP`, `UV`, `AD`, `SWITCH`, `BMZ`, …) sind eigenständige Karten in Normalgröße; es gibt keine sichtbare Verschachtelung.** Fachliche Gruppen existieren nur als unsichtbare, räumlich wirksame Bereiche: Die Ankerkarte steht **oben links** in ihrem Bereich, Kinder bzw. Kindergruppen werden rechts oder darunter gepackt; großzügige Korridore (36 px Gutter) und ein globales Gassenraster mit 4-Richtungs-A*, Seitenpaar-Auswahl, gespreizten Ankern und Mindestabständen führen Leitungen orthogonal, überlappungs- und zickzackfrei um fremde Karten herum (alle Karten sind Hindernisse); Details im Abschnitt „Kanten-Routing“ der Spezifikation. Das Ziel-Seitenverhältnis wird automatisch aus der Zeichenfläche als `clamp(canvasAspect, 1.3, 1.85)` bestimmt (Fallback `1.414`); ein `targetAspectRatio` ist nur intern für Tests/Export vorgesehen, nicht als UI-Regler. Strukturkarten tragen am Kartenfuß eine **Struktur-Leiste** mit Badge („N Elemente“) und Zuklapp-Schalter, darüber ggf. integrierte Zeilen, darunter Schnittstellen-Chips und die **Portleiste** (24 px Reserve unten, auf- wie zugeklappt). Das Muster „1 HVP + 3 UVs mit je 15–30 Endelementen“ rendert vollständig ohne Überlappungen mit einem Gesamt-Seitenverhältnis zwischen 1,1 und 2,0 (auch für Ziel 1,77 geprüft).
+- **Klassischer ELK-Fallback:** Über den Layout-Umschalter in der Seitenleiste (`Fläche 2D` / `Klassisch (ELK)`) bleibt das flache ELK-Layout (`layered`, orthogonal) je Gewerk wählbar. Nur hier erscheint die **Layout-Richtung** `Auto` (berechnet ↓ und → und wählt die besser passende), `↓ Vertikal` oder `→ Horizontal`; Auto wird bei Größenänderung der Zeichenfläche neu bewertet. Reguläre Kanten erhalten ELK-Edge-Labels mit reserviertem Platz.
+- **Ports:** Ein Port bündelt Gerät und Klemme – z. B. `F5` (`device_type: MCB`, `label: B16`, `attrs.terminal: "X1:13-15"`) –, ein Doppelport-Zwang besteht nicht. Die Beispieldaten führen ausschließlich solche gebündelten Abgangsports (25 × `MCB`, 1 × `RCD`, insgesamt 26; jeder mit `attrs.terminal`), keine reinen Klemmen- oder Sicherungsports. Das Schema bleibt für `TERMINAL`/`FUSE` offen; Port-Detailgrade und Kanten-Docking sind unverändert. In Fläche 2D sitzt die Portleiste unten mittig am Kartenrand (24 px reserviert), im ELK-Fallback an der Kartenaußenkante.
+- **Integrierte Komponenten:** Kantenlose, sichtbare Blattkinder innerhalb eines Gewerks werden nicht als freie Karte geführt, sondern als kompakte, auswählbare Zeile in der Elternkarte dargestellt (z. B. Drehstromzähler `Z-01` in `HVP-01`). Die Elternkarte reserviert die Zeilenhöhe; beim Zuklappen oder Herausfiltern der Komponente verschwindet die Zeile mit der Karte. Der Klick auf die Zeile wählt das Kind im Inspektor aus.
+- **Ortsansicht:** Deterministisches Raster Gebäude → Geschoss → Raum; Geräte sind nach Gewerk eingefärbt (Symbol bzw. Platzhalter), Ports werden hier nicht dargestellt. **Kabel anzeigen** zeichnet die Kanten optional als orthogonale Leitungen innerhalb der Container (Standard: aus). Filter nach Gewerken, Geschossen und Elementtypen sowie Statuszeile mit ausgeblendeten Elementen.
+- **Inspektor:** Projektübersicht mit Kennzahlen (sichtbare Knoten/Kanten, Ports, Räume/Ringe, Schnittstellen, Platzhalter); Knoten mit BMK & Tag, Raumpfad, technischem Elternteil, technischen Kindern, Ports, Schnittstellen (Sprunglinks) und Ringkanten; Kante mit Rolle, Ring, Schnittstelle, Kabeltyp, Länge, Reserve; Port mit Richtung, Gerätetyp, Klasse, Kanten.
+- **Collapse (Technik):** Doppelklick auf Verteiler (z. B. `UV-EG-01`) oder Zuklapp-Schalter in der Struktur-Leiste der Karte klappt ihn zu; der zugehörige Bereich der Nachfahren verschwindet, die Karte wird kompakt und zeigt z. B. „35 Elemente eingeklappt“ (bei `HVP-01` „147 Elemente eingeklappt“). „Verteiler zuklappen“ / „Alles aufklappen“ in der Seitenleiste.
+- **Dashboard (M2.5):** Kennzahlen inkl. Räume/Spaces, Ringe, Schnittstellen, fehlende/ungenutzte Symbole; Raumhierarchie aus `spaces`; technische Bäume je Gewerk; Kantentabelle mit Rolle/Ring/Schnittstelle; Symbolbibliothek; BMK-Tabelle mit Raumpfad.
+
+### M2 – Diagramm-Bedienung (bleibt erhalten)
+
+- **Ansicht:** Mausrad zoomt um den Mauszeiger, Ziehen verschiebt die Ansicht; Buttons `−`, `+`, **Einpassen** (vollständige Übersicht) und **1:1** (100 %). Die Anfangsansicht passt das Diagramm ein, solange der Zoom lesbar bleibt (≥ 60 %); sonst startet sie bei 60 % mit lesbarem Ausschnitt. In Fläche 2D ist der sichtbare Ausschnitt an der Wurzelkarte **oben links** verankert. Nach Filter-, Collapse-, Layout-, Richtungs- oder Labelwechsel wird automatisch neu eingepasst, solange die Ansicht nicht manuell bewegt wurde.
+- **Auswahl & Inspektor:** Klick auf Gerät, Port oder Kante (oder auf einen Inspektor-Eintrag) markiert das Element; `Escape` hebt die Auswahl auf.
+- **Symbole:** 17 lokale SVGs aus `public/symbols/en60617/`. Fehlende Symbole oder Dateien erscheinen als gestrichelter **`TODO`-Platzhalter** mit EN-81346-Kennbuchstabe, Kurzlabel und Tooltip, nie als Renderfehler. **„Symbole anzeigen“** blendet Knoten- und Mini-Portsymbole aus, ohne das Layout zu ändern. Symbolwechsel im Inspektor gelten nur für die aktuelle Sitzung (In-Memory-Override mit Zurücksetzen) und lösen kein neues Layout aus.
+- **Kantenbeschriftung:** in der Technik standardmäßig sichtbar als kompakte Annotation ohne Karten-Optik (Tag fett, darunter Kabeltyp · Länge in m, schmale Gewerke-Farbkante, halbtransparenter Hintergrund; Tooltip mit allen Angaben). Die Label-Platzierung ist Teil des Layouts: In Fläche 2D werden volle Labels nur kollisionsfrei entlang des Pfads (nicht auf Karten, fremden Labels oder außerhalb des Kartenrahmens) gesetzt, sonst erscheint eine Tag-Pille mit Tooltip; die Kartengeometrie bleibt dabei unverändert. Im ELK-Fallback reserviert ELK den Label-Platz. Umschalten der Beschriftung löst ein Relayout aus, reines Symbol-/Ebenen-Ausblenden nicht. Kabeltyp und Länge stehen zusätzlich im Inspektor. Ringketten-Kanten (auch die schließende Kante) werden wie jede andere Leitung beschriftet, sofern die Kantenbeschriftung aktiv ist; nur Overlay- und Ortskabel bleiben unbeschriftet.
+- **Port-Details (Technik):** **Voll** (Label + Mini-Symbol), **Punkt** (12 × 12) oder **Aus** (Kanten enden direkt am Knoten).
+- **Barrierefreie Bedienung:** alle Aktionen sind echte Buttons/Inputs mit `aria`-Attributen, Fokus-Indikatoren und Tastaturbedienung.
+
+### M1 – Daten, Validierung, Dashboard
+
+- **Datenmodell (Schema v2)** (`src/domain/types.ts`):
+  - `spaces`: `id`, `kind` (`building` | `floor` | `room`), `name`, optional `parent_id`, optional `code`.
+  - `nodes` (nur Betriebsmittel): Pflicht `id`, `type`, `system`, `location_id` (verweist auf einen Raum); optional `tag`, `bmk`, `name`, `symbol`, `ports`, `parent_id` (nur innerhalb desselben Gewerks). Typen: `HVP`, `UV`, `METER`, `SMGW`, `AD`, `SOCKET`, `SWITCH`, `LIGHT`, `SENSOR`, `CONTROLLER`, `DETECTOR`, `BMZ`.
+  - `edges`: `id`, `from`, `to`, `system` (`= from.system`; bei Schnittstellen das abgehende System), `cable_type`, `length_m`; optional `from_port`, `to_port`, `tag`, `role` (`power` | `data` | `supply` | `other`), `ring_id`, `attrs`.
+- **JSON Schemas** (Draft 2020-12) mit Ajv:
+  - `src/domain/schemas/project.schema.json`
+  - `src/domain/schemas/symbol-manifest.schema.json`
+- **Editor-Format normalisiert:** YAML mit `children`-Verschachtelung (sowohl in `spaces` als auch in `nodes`) wird in das kanonische flache Modell mit `parent_id` überführt. Verbindungen (`edges`) stehen immer explizit auf oberster Ebene. Die flache Form bleibt importierbar.
+- **BMK-/Tag-Logik:** `=Funktion+Ort-Produkt` mit Explizit-Vorrang; Ortsaspekt aus `space.code` (Fallback Raum-ID). Fehlt `tag`, wird er aus der BMK abgeleitet (z. B. `=ELT+EG.05-S-EG-03`).
+- **Semantische Prüfung:** u. a. doppelte IDs (`E_DUPLICATE_SPACE_ID`), fehlende/zyklische/falsch gekindete Raumeltern (`E_SPACE_PARENT_MISSING`, `E_UNKNOWN_SPACE_PARENT`, `E_SPACE_CYCLE`, `E_SPACE_PARENT_KIND`), unbekannter oder nicht-Raum-Standort (`E_UNKNOWN_LOCATION`, `E_LOCATION_NOT_ROOM`), Systemkonflikte (`E_PARENT_SYSTEM_MISMATCH`, `E_EDGE_SYSTEM_MISMATCH`, `E_RING_SYSTEM_MISMATCH`, `E_EDGE_SELF_LOOP`), Ringprüfung (`E_RING_NOT_CLOSED`, Hinweis `I_RING_VALID`), Schnittstellen ohne Rolle (`W_INTERFACE_ROLE_MISSING`), unmarkierte Versorgungszyklen (`W_UNMARKED_CYCLE`) sowie doppelte Tags/BMKs, unbekannte Endpunkte/Ports, BMK-Kennbuchstaben-Konflikte und unbekannte Symbol-IDs.
+- **EN-81346-Nachschlagetabelle** inkl. konfigurierbarer Typzuordnung: `src/data/en81346_classes.json` (u. a. `BMZ` als Klasse `A`).
+- **Symbolbibliothek:** `public/symbols/manifest.json` mit 19 Einträgen: 17 vorhandenen lokalen SVG-Icons (u. a. `elt.ad` Abzweigdose, `elt.light` Leuchte), 2 bewusst fehlenden Symbolen (`gma.smoke_detector`, `ga.sensor`) und 3 ungenutzten Symbolen (`elt.mccb`, `elt.fuse`, `elt.terminal`).
+- **Beispieldatensatz (Schema v2, Version 2.0):**
+  - `src/data/examples/project.yaml` – Outliner-Format, gut per Hand editierbar
+  - `src/data/examples/project.json` – kanonisches flaches Format
+  - Beide Dateien werden mit `node scripts/generate-example.mjs` aus einer Quelle erzeugt und bleiben synchron.
+  - 43 Spaces (1 Gebäude `BLDG-01` „Bürogebäude“, 2 Geschosse, 40 Räume `EG-01`…`EG-20`/`OG-01`…`OG-20`), 215 Geräte, 214 Kanten, 26 Ports:
+    - `ELT`: 148 Geräte / 148 Kanten im ELT-System (146 eigene + 2 Versorgungsschnittstellen `K-401`/`K-402`): `HVP-01` mit Drehstromzähler `Z-01`, 4 Unterverteilern (`UV-EG-01/02`, `UV-OG-01/02`), 20 Abzweigdosen (`AD-EG-01..10`, `AD-OG-01..10`, je 5 pro UV), 42 Steckdosen, 40 Schaltern und 40 Leuchten; Ports: `HVP-01` F1–F6 (F1–F4 `MCB B25`, F5 `RCD 40A/0.03A`, F6 `MCB B10`), je UV F1–F5 (je 5 × `MCB`; zusammen 25 × `MCB`, 1 × `RCD`).
+    - **Feldszenario ELT:** Abzweigdose `AD-OG-01` als Kind von `UV-OG-01` (Abgang F5 `MCB B16`, Klemme `X1:13-15`), vier 3er-Steckdosen `S-OG-03-1/2` und `S-OG-04-1/2` sowie zwei Schalter→Leuchte-Zweige `SW-OG-03 → L-OG-03` und `SW-OG-04 → L-OG-04`.
+    - `GMA`: 41 Geräte / 41 Kanten als geschlossener Melderring `L1` am `BMZ-01` (40 Melder, davon 4 Wärmemelder in `EG-01`, `EG-05`, `OG-01`, `OG-06`; Kanten `K-501`…`K-541`, Tags `W-501`…`W-541`, alle gleichwertig).
+    - `GA`: 26 Geräte / 25 Kanten (DDC-Station `DDC-01` mit `SMGW-01`, acht Raumcontrollern `CTRL-EG/OG-01..04` und 16 Sensoren `SENSOR-EG/OG-01..08`; Kanten `K-601`…`K-625`).
+    - 2 Versorgungsschnittstellen: `K-401` (`HVP-01` F6 → `GMA` `BMZ-01`, Tag `W-901`) und `K-402` (`HVP-01` F5 → `GA` `DDC-01`, Tag `W-902`).
+  - Validierung: gültig, 0 Fehler, 0 Warnungen, 1 Hinweis (`I_RING_VALID` für Ring `L1`: 41 Betriebsmittel, 41 Kanten).
+
+## Bedienung auf einen Blick
+
+| Aktion | Auslöser |
+| --- | --- |
+| Technik / Ort wechseln | Schalter in der Kopfzeile |
+| Gewerk wechseln | Register `ELT` / `GMA` / `GA` / `BRAND` |
+| Verschieben / Zoomen | Ziehen auf der Zeichenfläche / Mausrad, `−` / `+` |
+| Vollständige Übersicht / 100 % | **Einpassen** / **1:1** |
+| Auswählen | Klick auf Gerät, Port oder Kante |
+| Auswahl aufheben | `Escape` oder Klick ins Leere |
+| Layout wechseln | Seitenleiste **Layout**: `Fläche 2D` / `Klassisch (ELK)` |
+| Richtung wählen (nur ELK) | Seitenleiste **Layout-Richtung**: `Auto` / `↓ Vertikal` / `→ Horizontal` |
+| Verteiler zu-/aufklappen (Technik) | Zuklapp-Schalter in der Struktur-Leiste, Doppelklick, Inspektor |
+| Schnittstelle folgen | Badge `→ …` / `← …` oder Geisterkarte anklicken |
+| Filter / Symbole / Kantenbeschriftung / Port-Details / Overlay / Kabel | Seitenleiste links |
+| Symbol ändern / zurücksetzen | Inspektor rechts (gilt nur für die Sitzung) |
+| Zum Dashboard und zurück | „Daten & Prüfung“ / „← Zurück zum Diagramm“ |
+
+## Projektstruktur
+
+```text
+scripts/generate-example.mjs Erzeugt project.yaml + project.json (40-Raum-Bürogebäude)
+public/symbols/              Manifest und 17 SVG-Symbole
+src/data/                    EN-81346-Tabelle, Beispieldateien (YAML + JSON)
+src/domain/                  Typen, Schemas, Normalisierung, Parsing, Validierung,
+                             BMK-Logik, Symbole, Spaces, Hierarchie, Statistik
+src/render/layout.ts         Layout-Einstieg, Filter, Collapse, Dispatch (Fläche 2D / ELK)
+src/render/layout-aspect2d.ts Deterministisches Flächenlayout: eigenständige Karten, unsichtbare Bereiche, Seiten-/Ankerplanung, Labels
+src/render/lane-router.ts     Globales Gassenraster, Belegung und 4-Richtungs-A* für das Flächenlayout
+src/render/layout-technik.ts Klassisches ELK-Layout je Gewerk, ELK-Kantenlabels, Schnittstellen-Overlay (Fallback)
+src/render/layout-ring.ts    Ringerkennung und Ringketten-Modul
+src/render/layout-ort.ts     Ortsansicht (Gebäude/Geschoss/Raum) inkl. optionaler Kabel
+src/render/router.ts         Orthogonaler A*-Router mit Hindernissen, Korridoren und Biegpenalty
+src/render/symbols.ts        Symbol-Assets, Auflösung in Asset/Platzhalter, Overrides
+src/render/svg.ts            Reiner SVG-Renderer (Karten, Struktur-Leisten, Kanten, Ports, Labels)
+src/render/escape.ts         HTML-/Attribut-Escaping, Zahlenformatierung
+src/ui/diagram-app.ts        Diagramm-Shell: Zustand, Routing, Pan/Zoom, Events, Inspektor
+src/ui/diagram.css           Styling Diagramm (Gewerke, Ansichten, Karten, Chips)
+src/ui/dashboard.ts          Dashboard („Daten & Prüfung“)
+src/main.ts                  Laden, Symbol-Preload, Hash-Routing
+tests/                       Vitest-Unit-Tests (Domäne, Layout, Renderer)
+```
+
+## Tests
+
+```bash
+npm test           # 10 Testdateien, 168 Tests
+npm run typecheck  # strikte TypeScript-Prüfung
+npm run build      # Produktionsbuild inkl. Kopie von public/symbols nach dist/symbols
+```
+
+Abgedeckt sind u. a. Schema v2, Normalisierung (spaces/nodes `children`), Validierung
+(Räume, Systeme, Schnittstellen, Ringe), BMK-Logik, Symbol-Manifest, das **Flächenlayout**
+(Determinismus inkl. permutierter Eingaben, eigenständige Karten ohne sichtbare
+Verschachtelung, unsichtbare Bereiche mit Anker oben links und überlappungsfreien
+Geschwisterbereichen, integrierte Zeilen wie `Z-01`, Port-Docking unten mittig,
+globales Gassenrouting ohne Kartenquerung (Lot-Stubs, keine kollinearen Überlappungen,
+Parallelenabstand ≥ 6 px, Mindestsegmente 10 px, Detour-Faktor ≤ 1,4, Ø Knickzahl ≤ 1,5,
+eindeutige Anschlüsse, Determinismus), Label-Kollisionsfreiheit mit
+Tag-Pill-Fallback, Overlay-Gruppe, Ringblock, Collapse für HVP/UV/AD, Filter sowie die
+Abnahme „1 HVP + 3 UVs mit 15–30 Endelementen“ für Ziele `undefined`, `1.77`, `1.3` und
+`1.85` mit Gesamt-Seitenverhältnis 1,1–2,0), das klassische ELK-Layout (Filter, Collapse,
+Port-Detailgrade, Portbindung, ELK-Kantenlabels mit Platzreservierung und Tag-Pill-Fallback,
+Schnittstellen-Overlay, Ringketten inkl. Mehrring-Anker und Ringkanten-Labels, integrierte
+Komponenten, Automatik-Richtung, Leistung und Kollisionen auf dem 40-Raum-Datensatz),
+Ortslayout (Container-Containment, Kabel, Filter, 240 Geräte) sowie der SVG-Renderer
+(Struktur-Leisten mit Badge/Toggle, eigenständige Karten und keine `.node-container`,
+Ringkette mit gleichwertigen Kanten, integrierte Zeilen, kompakte Kantenannotationen,
+Chips, Geisterkarten, Ort-Container/Kabel, Platzhalter, Escaping, Geometrie-Erhalt beim
+Umschalten von Symbolen/Overrides, Auswahlmarkierungen, keine externen URLs). Zusätzlich
+wurde in Chromium per Browser-Smoke über alle Routen, Ansichten, Layout-Umschalter
+(`Fläche 2D` / `Klassisch (ELK)`), Richtungssteuerung im ELK-Fallback, Overlay, Collapse,
+Ortsansicht mit Kabeln und das Dashboard geprüft – gegen Dev-Server und statisches
+`dist/` mit dem 40-Raum-Datensatz (23 Prüfungen, ohne Konsolenfehler/Exceptions).
+
+## Hinweise
+
+- Das Manifest wird im Browser relativ geladen. Deshalb die App nicht per `file://` öffnen,
+  sondern über einen lokalen Server.
+- Schema v2 ist ein direkter Schnitt ohne v1-Altimport: `spaces` ersetzen `BLDG`/`LEVEL`-Knoten
+  und `location_id` ersetzt das frühere Freitextfeld `room`.
+- Symbolzuordnungen im Diagramm sind ein reines Sitzungs-Override (In-Memory); dauerhafte
+  Bearbeitung und CodeMirror-Editor folgen in Meilenstein 3.
+- `norm_ref` in den Beispielsymbolen ist bewusst `null`: Es werden keine Normnummern erfunden;
+  redaktionelle Verweise können später ergänzt werden.
+- Nächste Schritte laut Plan: M3 (Editor/CodeMirror, Symbole-Tab, Reports) und M4
+  (Exporte/Deployment).

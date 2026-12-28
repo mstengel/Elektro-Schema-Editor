@@ -1,0 +1,28 @@
+{
+  "name": "tga-schema-explorer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browserbasiertes Text-to-Diagram- und Auswertungswerkzeug für attributierte Gebäudestrukturen",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "elkjs": "^0.13.0",
+    "jsonc-parser": "^3.3.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

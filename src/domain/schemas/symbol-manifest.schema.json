@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tga-schema-explorer.local/schemas/symbol-manifest.schema.json",
+  "title": "TGA-Schema-Explorer Symbol-Manifest",
+  "type": "object",
+  "required": ["version", "symbols"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "symbols": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/symbol" }
+    }
+  },
+  "$defs": {
+    "symbol": {
+      "type": "object",
+      "required": [
+        "id",
+        "system",
+        "label",
+        "en81346_class",
+        "norm_ref",
+        "file",
+        "format",
+        "status",
+        "license"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "system": { "enum": ["ELT", "GMA", "GA", "BRAND", "COMMON"] },
+        "label": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "en81346_class": { "type": "string", "pattern": "^[A-Z]$" },
+        "norm_ref": { "type": ["string", "null"] },
+        "file": { "type": ["string", "null"] },
+        "format": { "enum": ["svg", "png"] },
+        "status": { "enum": ["present", "missing"] },
+        "license": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

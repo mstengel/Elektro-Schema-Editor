@@ -1,0 +1,5425 @@
+{
+  "meta": {
+    "project": "Beispielgebäude",
+    "version": "2.0",
+    "updated_at": "2026-12-26",
+    "description": "Beispieldaten: Bürogebäude mit 40 Räumen auf zwei Geschossen. ELT: HVP mit Drehstromzähler, vier Unterverteilern, 20 Abzweigdosen und je Raum Steckdose, Schalter und Leuchte (inkl. Feldszenario mit vier 3er-Steckdosen und zwei Leuchtenzweigen). GMA: BMZ mit geschlossenem Melderring aus 40 Meldern. GA: DDC-Station mit SMGW, acht Raumcontrollern und 16 Sensoren. Versorgungsschnittstellen ELT → GMA und ELT → GA."
+  },
+  "spaces": [
+    {
+      "id": "BLDG-01",
+      "kind": "building",
+      "name": "Bürogebäude"
+    },
+    {
+      "id": "EG",
+      "kind": "floor",
+      "name": "Erdgeschoss",
+      "code": "EG",
+      "parent_id": "BLDG-01"
+    },
+    {
+      "id": "EG-01",
+      "kind": "room",
+      "name": "Technikraum EG",
+      "code": "EG.01",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-02",
+      "kind": "room",
+      "name": "Flur EG Nord",
+      "code": "EG.02",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-03",
+      "kind": "room",
+      "name": "Büro EG 01",
+      "code": "EG.03",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-04",
+      "kind": "room",
+      "name": "Flur EG Süd",
+      "code": "EG.04",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-05",
+      "kind": "room",
+      "name": "Teeküche EG",
+      "code": "EG.05",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-06",
+      "kind": "room",
+      "name": "Empfang",
+      "code": "EG.06",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-07",
+      "kind": "room",
+      "name": "Kopierraum EG",
+      "code": "EG.07",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-08",
+      "kind": "room",
+      "name": "Besprechung EG A",
+      "code": "EG.08",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-09",
+      "kind": "room",
+      "name": "Besprechung EG B",
+      "code": "EG.09",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-10",
+      "kind": "room",
+      "name": "Büro EG 02",
+      "code": "EG.10",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-11",
+      "kind": "room",
+      "name": "Büro EG 03",
+      "code": "EG.11",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-12",
+      "kind": "room",
+      "name": "Büro EG 04",
+      "code": "EG.12",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-13",
+      "kind": "room",
+      "name": "Büro EG 05",
+      "code": "EG.13",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-14",
+      "kind": "room",
+      "name": "Büro EG 06",
+      "code": "EG.14",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-15",
+      "kind": "room",
+      "name": "Büro EG 07",
+      "code": "EG.15",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-16",
+      "kind": "room",
+      "name": "Büro EG 08",
+      "code": "EG.16",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-17",
+      "kind": "room",
+      "name": "Büro EG 09",
+      "code": "EG.17",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-18",
+      "kind": "room",
+      "name": "Büro EG 10",
+      "code": "EG.18",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-19",
+      "kind": "room",
+      "name": "Büro EG 11",
+      "code": "EG.19",
+      "parent_id": "EG"
+    },
+    {
+      "id": "EG-20",
+      "kind": "room",
+      "name": "Büro EG 12",
+      "code": "EG.20",
+      "parent_id": "EG"
+    },
+    {
+      "id": "OG",
+      "kind": "floor",
+      "name": "Obergeschoss",
+      "code": "OG",
+      "parent_id": "BLDG-01"
+    },
+    {
+      "id": "OG-01",
+      "kind": "room",
+      "name": "Technikraum OG",
+      "code": "OG.01",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-02",
+      "kind": "room",
+      "name": "Flur OG Nord",
+      "code": "OG.02",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-03",
+      "kind": "room",
+      "name": "Büro OG",
+      "code": "OG.03",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-04",
+      "kind": "room",
+      "name": "Besprechung OG",
+      "code": "OG.04",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-05",
+      "kind": "room",
+      "name": "Flur OG Süd",
+      "code": "OG.05",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-06",
+      "kind": "room",
+      "name": "Teeküche OG",
+      "code": "OG.06",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-07",
+      "kind": "room",
+      "name": "Besprechung OG 2",
+      "code": "OG.07",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-08",
+      "kind": "room",
+      "name": "Besprechung OG 3",
+      "code": "OG.08",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-09",
+      "kind": "room",
+      "name": "Büro OG 02",
+      "code": "OG.09",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-10",
+      "kind": "room",
+      "name": "Büro OG 03",
+      "code": "OG.10",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-11",
+      "kind": "room",
+      "name": "Büro OG 04",
+      "code": "OG.11",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-12",
+      "kind": "room",
+      "name": "Büro OG 05",
+      "code": "OG.12",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-13",
+      "kind": "room",
+      "name": "Büro OG 06",
+      "code": "OG.13",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-14",
+      "kind": "room",
+      "name": "Büro OG 07",
+      "code": "OG.14",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-15",
+      "kind": "room",
+      "name": "Büro OG 08",
+      "code": "OG.15",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-16",
+      "kind": "room",
+      "name": "Büro OG 09",
+      "code": "OG.16",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-17",
+      "kind": "room",
+      "name": "Büro OG 10",
+      "code": "OG.17",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-18",
+      "kind": "room",
+      "name": "Büro OG 11",
+      "code": "OG.18",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-19",
+      "kind": "room",
+      "name": "Büro OG 12",
+      "code": "OG.19",
+      "parent_id": "OG"
+    },
+    {
+      "id": "OG-20",
+      "kind": "room",
+      "name": "Büro OG 13",
+      "code": "OG.20",
+      "parent_id": "OG"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "HVP-01",
+      "type": "HVP",
+      "system": "ELT",
+      "location_id": "EG-01",
+      "name": "Hauptverteilung",
+      "tag": "=ELT+EG.01-HVP01",
+      "bmk": {
+        "function": "ELT",
+        "location": "EG.01",
+        "product": "HVP01"
+      },
+      "symbol": "elt.hvp",
+      "ports": [
+        {
+          "id": "F1",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B25",
+          "bmk_product": "F1",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 25,
+            "poles": 3,
+            "terminal": "X1:1-3"
+          }
+        },
+        {
+          "id": "F2",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B25",
+          "bmk_product": "F2",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 25,
+            "poles": 3,
+            "terminal": "X1:4-6"
+          }
+        },
+        {
+          "id": "F3",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B25",
+          "bmk_product": "F3",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 25,
+            "poles": 3,
+            "terminal": "X1:7-9"
+          }
+        },
+        {
+          "id": "F4",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B25",
+          "bmk_product": "F4",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 25,
+            "poles": 3,
+            "terminal": "X1:10-12"
+          }
+        },
+        {
+          "id": "F5",
+          "direction": "out",
+          "device_type": "RCD",
+          "label": "40A/0.03A",
+          "bmk_product": "F5",
+          "symbol": "elt.rcd",
+          "attrs": {
+            "rated_current_a": 40,
+            "residual_current_ma": 30,
+            "poles": 4,
+            "terminal": "X1:13-16"
+          }
+        },
+        {
+          "id": "F6",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B10",
+          "bmk_product": "F6",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 10,
+            "poles": 3,
+            "terminal": "X1:17-19"
+          }
+        }
+      ]
+    },
+    {
+      "id": "Z-01",
+      "type": "METER",
+      "system": "ELT",
+      "location_id": "EG-01",
+      "name": "Drehstromzähler",
+      "tag": "=ELT+EG.01-P1",
+      "bmk": {
+        "function": "ELT",
+        "location": "EG.01",
+        "product": "P1"
+      },
+      "symbol": "elt.meter",
+      "attrs": {
+        "meter_type": "Drehstrom"
+      },
+      "parent_id": "HVP-01"
+    },
+    {
+      "id": "UV-EG-01",
+      "type": "UV",
+      "system": "ELT",
+      "location_id": "EG-02",
+      "name": "Unterverteiler EG Nord",
+      "tag": "=ELT+EG.02-UV01",
+      "bmk": {
+        "function": "ELT",
+        "location": "EG.02",
+        "product": "UV01"
+      },
+      "symbol": "elt.uv",
+      "power_w": 9000,
+      "attrs": {
+        "voltage_v": 400,
+        "ip_rating": "IP54"
+      },
+      "bim_ref": {
+        "ifc_pset": "Pset_DistributionBoardCommon"
+      },
+      "ports": [
+        {
+          "id": "F1",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F1",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:1-3"
+          }
+        },
+        {
+          "id": "F2",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F2",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:4-6"
+          }
+        },
+        {
+          "id": "F3",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B13",
+          "bmk_product": "F3",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 13,
+            "poles": 3,
+            "terminal": "X1:7-9"
+          }
+        },
+        {
+          "id": "F4",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F4",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:10-12"
+          }
+        },
+        {
+          "id": "F5",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F5",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:13-15"
+          }
+        }
+      ],
+      "parent_id": "HVP-01"
+    },
+    {
+      "id": "AD-EG-01",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "EG-01",
+      "name": "Abzweigdose EG 01/02",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-EG-01"
+    },
+    {
+      "id": "S-EG-01",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-01",
+      "name": "Steckdose Technikraum EG",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-01"
+    },
+    {
+      "id": "SW-EG-01",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-01",
+      "name": "Lichtschalter Technikraum EG",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-01"
+    },
+    {
+      "id": "L-EG-01",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-01",
+      "name": "Leuchte Technikraum EG",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-01"
+    },
+    {
+      "id": "S-EG-02",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-02",
+      "name": "Steckdose Flur EG Nord",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-01"
+    },
+    {
+      "id": "SW-EG-02",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-02",
+      "name": "Lichtschalter Flur EG Nord",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-01"
+    },
+    {
+      "id": "L-EG-02",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-02",
+      "name": "Leuchte Flur EG Nord",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-02"
+    },
+    {
+      "id": "AD-EG-02",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "EG-03",
+      "name": "Abzweigdose EG 03/04",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-EG-01"
+    },
+    {
+      "id": "S-EG-03",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-03",
+      "name": "Steckdose Büro EG 01",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-02"
+    },
+    {
+      "id": "SW-EG-03",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-03",
+      "name": "Lichtschalter Büro EG 01",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-02"
+    },
+    {
+      "id": "L-EG-03",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-03",
+      "name": "Leuchte Büro EG 01",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-03"
+    },
+    {
+      "id": "S-EG-04",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-04",
+      "name": "Steckdose Flur EG Süd",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-02"
+    },
+    {
+      "id": "SW-EG-04",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-04",
+      "name": "Lichtschalter Flur EG Süd",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-02"
+    },
+    {
+      "id": "L-EG-04",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-04",
+      "name": "Leuchte Flur EG Süd",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-04"
+    },
+    {
+      "id": "AD-EG-03",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "EG-05",
+      "name": "Abzweigdose EG 05/06",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-EG-01"
+    },
+    {
+      "id": "S-EG-05",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-05",
+      "name": "Steckdose Teeküche EG",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-03"
+    },
+    {
+      "id": "SW-EG-05",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-05",
+      "name": "Lichtschalter Teeküche EG",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-03"
+    },
+    {
+      "id": "L-EG-05",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-05",
+      "name": "Leuchte Teeküche EG",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-05"
+    },
+    {
+      "id": "S-EG-06",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-06",
+      "name": "Steckdose Empfang",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-03"
+    },
+    {
+      "id": "SW-EG-06",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-06",
+      "name": "Lichtschalter Empfang",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-03"
+    },
+    {
+      "id": "L-EG-06",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-06",
+      "name": "Leuchte Empfang",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-06"
+    },
+    {
+      "id": "AD-EG-04",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "EG-07",
+      "name": "Abzweigdose EG 07/08",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-EG-01"
+    },
+    {
+      "id": "S-EG-07",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-07",
+      "name": "Steckdose Kopierraum EG",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-04"
+    },
+    {
+      "id": "SW-EG-07",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-07",
+      "name": "Lichtschalter Kopierraum EG",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-04"
+    },
+    {
+      "id": "L-EG-07",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-07",
+      "name": "Leuchte Kopierraum EG",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-07"
+    },
+    {
+      "id": "S-EG-08",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-08",
+      "name": "Steckdose Besprechung EG A",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-04"
+    },
+    {
+      "id": "SW-EG-08",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-08",
+      "name": "Lichtschalter Besprechung EG A",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-04"
+    },
+    {
+      "id": "L-EG-08",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-08",
+      "name": "Leuchte Besprechung EG A",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-08"
+    },
+    {
+      "id": "AD-EG-05",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "EG-09",
+      "name": "Abzweigdose EG 09/10",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-EG-01"
+    },
+    {
+      "id": "S-EG-09",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-09",
+      "name": "Steckdose Besprechung EG B",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-05"
+    },
+    {
+      "id": "SW-EG-09",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-09",
+      "name": "Lichtschalter Besprechung EG B",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-05"
+    },
+    {
+      "id": "L-EG-09",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-09",
+      "name": "Leuchte Besprechung EG B",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-09"
+    },
+    {
+      "id": "S-EG-10",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-10",
+      "name": "Steckdose Büro EG 02",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-05"
+    },
+    {
+      "id": "SW-EG-10",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-10",
+      "name": "Lichtschalter Büro EG 02",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-05"
+    },
+    {
+      "id": "L-EG-10",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-10",
+      "name": "Leuchte Büro EG 02",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-10"
+    },
+    {
+      "id": "UV-EG-02",
+      "type": "UV",
+      "system": "ELT",
+      "location_id": "EG-04",
+      "name": "Unterverteiler EG Süd",
+      "tag": "=ELT+EG.04-UV02",
+      "bmk": {
+        "function": "ELT",
+        "location": "EG.04",
+        "product": "UV02"
+      },
+      "symbol": "elt.uv",
+      "power_w": 9000,
+      "attrs": {
+        "voltage_v": 400,
+        "ip_rating": "IP54"
+      },
+      "bim_ref": {
+        "ifc_pset": "Pset_DistributionBoardCommon"
+      },
+      "ports": [
+        {
+          "id": "F1",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F1",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:1-3"
+          }
+        },
+        {
+          "id": "F2",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F2",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:4-6"
+          }
+        },
+        {
+          "id": "F3",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B13",
+          "bmk_product": "F3",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 13,
+            "poles": 3,
+            "terminal": "X1:7-9"
+          }
+        },
+        {
+          "id": "F4",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F4",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:10-12"
+          }
+        },
+        {
+          "id": "F5",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F5",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:13-15"
+          }
+        }
+      ],
+      "parent_id": "HVP-01"
+    },
+    {
+      "id": "AD-EG-06",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "EG-11",
+      "name": "Abzweigdose EG 11/12",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-EG-02"
+    },
+    {
+      "id": "S-EG-11",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-11",
+      "name": "Steckdose Büro EG 03",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-06"
+    },
+    {
+      "id": "SW-EG-11",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-11",
+      "name": "Lichtschalter Büro EG 03",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-06"
+    },
+    {
+      "id": "L-EG-11",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-11",
+      "name": "Leuchte Büro EG 03",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-11"
+    },
+    {
+      "id": "S-EG-12",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-12",
+      "name": "Steckdose Büro EG 04",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-06"
+    },
+    {
+      "id": "SW-EG-12",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-12",
+      "name": "Lichtschalter Büro EG 04",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-06"
+    },
+    {
+      "id": "L-EG-12",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-12",
+      "name": "Leuchte Büro EG 04",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-12"
+    },
+    {
+      "id": "AD-EG-07",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "EG-13",
+      "name": "Abzweigdose EG 13/14",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-EG-02"
+    },
+    {
+      "id": "S-EG-13",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-13",
+      "name": "Steckdose Büro EG 05",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-07"
+    },
+    {
+      "id": "SW-EG-13",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-13",
+      "name": "Lichtschalter Büro EG 05",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-07"
+    },
+    {
+      "id": "L-EG-13",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-13",
+      "name": "Leuchte Büro EG 05",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-13"
+    },
+    {
+      "id": "S-EG-14",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-14",
+      "name": "Steckdose Büro EG 06",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-07"
+    },
+    {
+      "id": "SW-EG-14",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-14",
+      "name": "Lichtschalter Büro EG 06",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-07"
+    },
+    {
+      "id": "L-EG-14",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-14",
+      "name": "Leuchte Büro EG 06",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-14"
+    },
+    {
+      "id": "AD-EG-08",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "EG-15",
+      "name": "Abzweigdose EG 15/16",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-EG-02"
+    },
+    {
+      "id": "S-EG-15",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-15",
+      "name": "Steckdose Büro EG 07",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-08"
+    },
+    {
+      "id": "SW-EG-15",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-15",
+      "name": "Lichtschalter Büro EG 07",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-08"
+    },
+    {
+      "id": "L-EG-15",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-15",
+      "name": "Leuchte Büro EG 07",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-15"
+    },
+    {
+      "id": "S-EG-16",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-16",
+      "name": "Steckdose Büro EG 08",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-08"
+    },
+    {
+      "id": "SW-EG-16",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-16",
+      "name": "Lichtschalter Büro EG 08",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-08"
+    },
+    {
+      "id": "L-EG-16",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-16",
+      "name": "Leuchte Büro EG 08",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-16"
+    },
+    {
+      "id": "AD-EG-09",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "EG-17",
+      "name": "Abzweigdose EG 17/18",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-EG-02"
+    },
+    {
+      "id": "S-EG-17",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-17",
+      "name": "Steckdose Büro EG 09",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-09"
+    },
+    {
+      "id": "SW-EG-17",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-17",
+      "name": "Lichtschalter Büro EG 09",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-09"
+    },
+    {
+      "id": "L-EG-17",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-17",
+      "name": "Leuchte Büro EG 09",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-17"
+    },
+    {
+      "id": "S-EG-18",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-18",
+      "name": "Steckdose Büro EG 10",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-09"
+    },
+    {
+      "id": "SW-EG-18",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-18",
+      "name": "Lichtschalter Büro EG 10",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-09"
+    },
+    {
+      "id": "L-EG-18",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-18",
+      "name": "Leuchte Büro EG 10",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-18"
+    },
+    {
+      "id": "AD-EG-10",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "EG-19",
+      "name": "Abzweigdose EG 19/20",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-EG-02"
+    },
+    {
+      "id": "S-EG-19",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-19",
+      "name": "Steckdose Büro EG 11",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-10"
+    },
+    {
+      "id": "SW-EG-19",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-19",
+      "name": "Lichtschalter Büro EG 11",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-10"
+    },
+    {
+      "id": "L-EG-19",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-19",
+      "name": "Leuchte Büro EG 11",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-19"
+    },
+    {
+      "id": "S-EG-20",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "EG-20",
+      "name": "Steckdose Büro EG 12",
+      "symbol": "elt.socket",
+      "parent_id": "AD-EG-10"
+    },
+    {
+      "id": "SW-EG-20",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "EG-20",
+      "name": "Lichtschalter Büro EG 12",
+      "symbol": "elt.switch",
+      "parent_id": "AD-EG-10"
+    },
+    {
+      "id": "L-EG-20",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "EG-20",
+      "name": "Leuchte Büro EG 12",
+      "symbol": "elt.light",
+      "parent_id": "SW-EG-20"
+    },
+    {
+      "id": "UV-OG-01",
+      "type": "UV",
+      "system": "ELT",
+      "location_id": "OG-02",
+      "name": "Unterverteiler OG Nord",
+      "tag": "=ELT+OG.02-UV03",
+      "bmk": {
+        "function": "ELT",
+        "location": "OG.02",
+        "product": "UV03"
+      },
+      "symbol": "elt.uv",
+      "power_w": 9000,
+      "attrs": {
+        "voltage_v": 400,
+        "ip_rating": "IP54"
+      },
+      "bim_ref": {
+        "ifc_pset": "Pset_DistributionBoardCommon"
+      },
+      "ports": [
+        {
+          "id": "F1",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F1",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:1-3"
+          }
+        },
+        {
+          "id": "F2",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F2",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:4-6"
+          }
+        },
+        {
+          "id": "F3",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B13",
+          "bmk_product": "F3",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 13,
+            "poles": 3,
+            "terminal": "X1:7-9"
+          }
+        },
+        {
+          "id": "F4",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F4",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:10-12"
+          }
+        },
+        {
+          "id": "F5",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F5",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:13-15"
+          }
+        }
+      ],
+      "parent_id": "HVP-01"
+    },
+    {
+      "id": "AD-OG-02",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "OG-01",
+      "name": "Abzweigdose OG 01/02",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-OG-01"
+    },
+    {
+      "id": "S-OG-01",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-01",
+      "name": "Steckdose Technikraum OG",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-02"
+    },
+    {
+      "id": "SW-OG-01",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-01",
+      "name": "Lichtschalter Technikraum OG",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-02"
+    },
+    {
+      "id": "L-OG-01",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-01",
+      "name": "Leuchte Technikraum OG",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-01"
+    },
+    {
+      "id": "S-OG-02",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-02",
+      "name": "Steckdose Flur OG Nord",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-02"
+    },
+    {
+      "id": "SW-OG-02",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-02",
+      "name": "Lichtschalter Flur OG Nord",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-02"
+    },
+    {
+      "id": "L-OG-02",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-02",
+      "name": "Leuchte Flur OG Nord",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-02"
+    },
+    {
+      "id": "AD-OG-03",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "OG-05",
+      "name": "Abzweigdose OG 05/06",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-OG-01"
+    },
+    {
+      "id": "S-OG-05",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-05",
+      "name": "Steckdose Flur OG Süd",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-03"
+    },
+    {
+      "id": "SW-OG-05",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-05",
+      "name": "Lichtschalter Flur OG Süd",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-03"
+    },
+    {
+      "id": "L-OG-05",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-05",
+      "name": "Leuchte Flur OG Süd",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-05"
+    },
+    {
+      "id": "S-OG-06",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-06",
+      "name": "Steckdose Teeküche OG",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-03"
+    },
+    {
+      "id": "SW-OG-06",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-06",
+      "name": "Lichtschalter Teeküche OG",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-03"
+    },
+    {
+      "id": "L-OG-06",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-06",
+      "name": "Leuchte Teeküche OG",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-06"
+    },
+    {
+      "id": "AD-OG-04",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "OG-07",
+      "name": "Abzweigdose OG 07/08",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-OG-01"
+    },
+    {
+      "id": "S-OG-07",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-07",
+      "name": "Steckdose Besprechung OG 2",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-04"
+    },
+    {
+      "id": "SW-OG-07",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-07",
+      "name": "Lichtschalter Besprechung OG 2",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-04"
+    },
+    {
+      "id": "L-OG-07",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-07",
+      "name": "Leuchte Besprechung OG 2",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-07"
+    },
+    {
+      "id": "S-OG-08",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-08",
+      "name": "Steckdose Besprechung OG 3",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-04"
+    },
+    {
+      "id": "SW-OG-08",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-08",
+      "name": "Lichtschalter Besprechung OG 3",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-04"
+    },
+    {
+      "id": "L-OG-08",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-08",
+      "name": "Leuchte Besprechung OG 3",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-08"
+    },
+    {
+      "id": "AD-OG-05",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "OG-09",
+      "name": "Abzweigdose OG 09/10",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-OG-01"
+    },
+    {
+      "id": "S-OG-09",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-09",
+      "name": "Steckdose Büro OG 02",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-05"
+    },
+    {
+      "id": "SW-OG-09",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-09",
+      "name": "Lichtschalter Büro OG 02",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-05"
+    },
+    {
+      "id": "L-OG-09",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-09",
+      "name": "Leuchte Büro OG 02",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-09"
+    },
+    {
+      "id": "S-OG-10",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-10",
+      "name": "Steckdose Büro OG 03",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-05"
+    },
+    {
+      "id": "SW-OG-10",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-10",
+      "name": "Lichtschalter Büro OG 03",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-05"
+    },
+    {
+      "id": "L-OG-10",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-10",
+      "name": "Leuchte Büro OG 03",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-10"
+    },
+    {
+      "id": "AD-OG-01",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "OG-02",
+      "name": "Abzweigdose Feldverteilung OG",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-OG-01"
+    },
+    {
+      "id": "S-OG-03-1",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-03",
+      "name": "3er-Steckdose Büro OG 1",
+      "symbol": "elt.socket",
+      "attrs": {
+        "gangs": 3
+      },
+      "parent_id": "AD-OG-01"
+    },
+    {
+      "id": "S-OG-03-2",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-03",
+      "name": "3er-Steckdose Büro OG 2",
+      "symbol": "elt.socket",
+      "attrs": {
+        "gangs": 3
+      },
+      "parent_id": "AD-OG-01"
+    },
+    {
+      "id": "S-OG-04-1",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-04",
+      "name": "3er-Steckdose Besprechung OG 1",
+      "symbol": "elt.socket",
+      "attrs": {
+        "gangs": 3
+      },
+      "parent_id": "AD-OG-01"
+    },
+    {
+      "id": "S-OG-04-2",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-04",
+      "name": "3er-Steckdose Besprechung OG 2",
+      "symbol": "elt.socket",
+      "attrs": {
+        "gangs": 3
+      },
+      "parent_id": "AD-OG-01"
+    },
+    {
+      "id": "SW-OG-03",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-03",
+      "name": "Lichtschalter Büro OG",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-01"
+    },
+    {
+      "id": "L-OG-03",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-03",
+      "name": "Leuchte Büro OG",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-03"
+    },
+    {
+      "id": "SW-OG-04",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-04",
+      "name": "Lichtschalter Besprechung OG",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-01"
+    },
+    {
+      "id": "L-OG-04",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-04",
+      "name": "Leuchte Besprechung OG",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-04"
+    },
+    {
+      "id": "UV-OG-02",
+      "type": "UV",
+      "system": "ELT",
+      "location_id": "OG-05",
+      "name": "Unterverteiler OG Süd",
+      "tag": "=ELT+OG.05-UV04",
+      "bmk": {
+        "function": "ELT",
+        "location": "OG.05",
+        "product": "UV04"
+      },
+      "symbol": "elt.uv",
+      "power_w": 9000,
+      "attrs": {
+        "voltage_v": 400,
+        "ip_rating": "IP54"
+      },
+      "bim_ref": {
+        "ifc_pset": "Pset_DistributionBoardCommon"
+      },
+      "ports": [
+        {
+          "id": "F1",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F1",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:1-3"
+          }
+        },
+        {
+          "id": "F2",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F2",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:4-6"
+          }
+        },
+        {
+          "id": "F3",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B13",
+          "bmk_product": "F3",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 13,
+            "poles": 3,
+            "terminal": "X1:7-9"
+          }
+        },
+        {
+          "id": "F4",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F4",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:10-12"
+          }
+        },
+        {
+          "id": "F5",
+          "direction": "out",
+          "device_type": "MCB",
+          "label": "B16",
+          "bmk_product": "F5",
+          "symbol": "elt.mcb",
+          "attrs": {
+            "characteristic": "B",
+            "rated_current_a": 16,
+            "poles": 3,
+            "terminal": "X1:13-15"
+          }
+        }
+      ],
+      "parent_id": "HVP-01"
+    },
+    {
+      "id": "AD-OG-06",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "OG-11",
+      "name": "Abzweigdose OG 11/12",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-OG-02"
+    },
+    {
+      "id": "S-OG-11",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-11",
+      "name": "Steckdose Büro OG 04",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-06"
+    },
+    {
+      "id": "SW-OG-11",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-11",
+      "name": "Lichtschalter Büro OG 04",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-06"
+    },
+    {
+      "id": "L-OG-11",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-11",
+      "name": "Leuchte Büro OG 04",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-11"
+    },
+    {
+      "id": "S-OG-12",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-12",
+      "name": "Steckdose Büro OG 05",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-06"
+    },
+    {
+      "id": "SW-OG-12",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-12",
+      "name": "Lichtschalter Büro OG 05",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-06"
+    },
+    {
+      "id": "L-OG-12",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-12",
+      "name": "Leuchte Büro OG 05",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-12"
+    },
+    {
+      "id": "AD-OG-07",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "OG-13",
+      "name": "Abzweigdose OG 13/14",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-OG-02"
+    },
+    {
+      "id": "S-OG-13",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-13",
+      "name": "Steckdose Büro OG 06",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-07"
+    },
+    {
+      "id": "SW-OG-13",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-13",
+      "name": "Lichtschalter Büro OG 06",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-07"
+    },
+    {
+      "id": "L-OG-13",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-13",
+      "name": "Leuchte Büro OG 06",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-13"
+    },
+    {
+      "id": "S-OG-14",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-14",
+      "name": "Steckdose Büro OG 07",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-07"
+    },
+    {
+      "id": "SW-OG-14",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-14",
+      "name": "Lichtschalter Büro OG 07",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-07"
+    },
+    {
+      "id": "L-OG-14",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-14",
+      "name": "Leuchte Büro OG 07",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-14"
+    },
+    {
+      "id": "AD-OG-08",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "OG-15",
+      "name": "Abzweigdose OG 15/16",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-OG-02"
+    },
+    {
+      "id": "S-OG-15",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-15",
+      "name": "Steckdose Büro OG 08",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-08"
+    },
+    {
+      "id": "SW-OG-15",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-15",
+      "name": "Lichtschalter Büro OG 08",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-08"
+    },
+    {
+      "id": "L-OG-15",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-15",
+      "name": "Leuchte Büro OG 08",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-15"
+    },
+    {
+      "id": "S-OG-16",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-16",
+      "name": "Steckdose Büro OG 09",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-08"
+    },
+    {
+      "id": "SW-OG-16",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-16",
+      "name": "Lichtschalter Büro OG 09",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-08"
+    },
+    {
+      "id": "L-OG-16",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-16",
+      "name": "Leuchte Büro OG 09",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-16"
+    },
+    {
+      "id": "AD-OG-09",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "OG-17",
+      "name": "Abzweigdose OG 17/18",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-OG-02"
+    },
+    {
+      "id": "S-OG-17",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-17",
+      "name": "Steckdose Büro OG 10",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-09"
+    },
+    {
+      "id": "SW-OG-17",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-17",
+      "name": "Lichtschalter Büro OG 10",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-09"
+    },
+    {
+      "id": "L-OG-17",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-17",
+      "name": "Leuchte Büro OG 10",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-17"
+    },
+    {
+      "id": "S-OG-18",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-18",
+      "name": "Steckdose Büro OG 11",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-09"
+    },
+    {
+      "id": "SW-OG-18",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-18",
+      "name": "Lichtschalter Büro OG 11",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-09"
+    },
+    {
+      "id": "L-OG-18",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-18",
+      "name": "Leuchte Büro OG 11",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-18"
+    },
+    {
+      "id": "AD-OG-10",
+      "type": "AD",
+      "system": "ELT",
+      "location_id": "OG-19",
+      "name": "Abzweigdose OG 19/20",
+      "symbol": "elt.ad",
+      "attrs": {
+        "enclosure": "IP54"
+      },
+      "parent_id": "UV-OG-02"
+    },
+    {
+      "id": "S-OG-19",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-19",
+      "name": "Steckdose Büro OG 12",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-10"
+    },
+    {
+      "id": "SW-OG-19",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-19",
+      "name": "Lichtschalter Büro OG 12",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-10"
+    },
+    {
+      "id": "L-OG-19",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-19",
+      "name": "Leuchte Büro OG 12",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-19"
+    },
+    {
+      "id": "S-OG-20",
+      "type": "SOCKET",
+      "system": "ELT",
+      "location_id": "OG-20",
+      "name": "Steckdose Büro OG 13",
+      "symbol": "elt.socket",
+      "parent_id": "AD-OG-10"
+    },
+    {
+      "id": "SW-OG-20",
+      "type": "SWITCH",
+      "system": "ELT",
+      "location_id": "OG-20",
+      "name": "Lichtschalter Büro OG 13",
+      "symbol": "elt.switch",
+      "parent_id": "AD-OG-10"
+    },
+    {
+      "id": "L-OG-20",
+      "type": "LIGHT",
+      "system": "ELT",
+      "location_id": "OG-20",
+      "name": "Leuchte Büro OG 13",
+      "symbol": "elt.light",
+      "parent_id": "SW-OG-20"
+    },
+    {
+      "id": "BMZ-01",
+      "type": "BMZ",
+      "system": "GMA",
+      "location_id": "EG-01",
+      "name": "Brandmeldezentrale",
+      "tag": "=GMA+EG.01-Z01",
+      "bmk": {
+        "function": "GMA",
+        "location": "EG.01",
+        "product": "Z01"
+      },
+      "symbol": "gma.bmz"
+    },
+    {
+      "id": "DET-EG-01",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-01",
+      "name": "Wärmemelder Technikraum EG",
+      "symbol": "gma.heat_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-02",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-02",
+      "name": "Rauchmelder Flur EG Nord",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-03",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-03",
+      "name": "Rauchmelder Büro EG 01",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-04",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-04",
+      "name": "Rauchmelder Flur EG Süd",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-05",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-05",
+      "name": "Wärmemelder Teeküche EG",
+      "symbol": "gma.heat_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-06",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-06",
+      "name": "Rauchmelder Empfang",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-07",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-07",
+      "name": "Rauchmelder Kopierraum EG",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-08",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-08",
+      "name": "Rauchmelder Besprechung EG A",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-09",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-09",
+      "name": "Rauchmelder Besprechung EG B",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-10",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-10",
+      "name": "Rauchmelder Büro EG 02",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-11",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-11",
+      "name": "Rauchmelder Büro EG 03",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-12",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-12",
+      "name": "Rauchmelder Büro EG 04",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-13",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-13",
+      "name": "Rauchmelder Büro EG 05",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-14",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-14",
+      "name": "Rauchmelder Büro EG 06",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-15",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-15",
+      "name": "Rauchmelder Büro EG 07",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-16",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-16",
+      "name": "Rauchmelder Büro EG 08",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-17",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-17",
+      "name": "Rauchmelder Büro EG 09",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-18",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-18",
+      "name": "Rauchmelder Büro EG 10",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-19",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-19",
+      "name": "Rauchmelder Büro EG 11",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-EG-20",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "EG-20",
+      "name": "Rauchmelder Büro EG 12",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-01",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-01",
+      "name": "Wärmemelder Technikraum OG",
+      "symbol": "gma.heat_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-02",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-02",
+      "name": "Rauchmelder Flur OG Nord",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-03",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-03",
+      "name": "Rauchmelder Büro OG",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-04",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-04",
+      "name": "Rauchmelder Besprechung OG",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-05",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-05",
+      "name": "Rauchmelder Flur OG Süd",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-06",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-06",
+      "name": "Wärmemelder Teeküche OG",
+      "symbol": "gma.heat_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-07",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-07",
+      "name": "Rauchmelder Besprechung OG 2",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-08",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-08",
+      "name": "Rauchmelder Besprechung OG 3",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-09",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-09",
+      "name": "Rauchmelder Büro OG 02",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-10",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-10",
+      "name": "Rauchmelder Büro OG 03",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-11",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-11",
+      "name": "Rauchmelder Büro OG 04",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-12",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-12",
+      "name": "Rauchmelder Büro OG 05",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-13",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-13",
+      "name": "Rauchmelder Büro OG 06",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-14",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-14",
+      "name": "Rauchmelder Büro OG 07",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-15",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-15",
+      "name": "Rauchmelder Büro OG 08",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-16",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-16",
+      "name": "Rauchmelder Büro OG 09",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-17",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-17",
+      "name": "Rauchmelder Büro OG 10",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-18",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-18",
+      "name": "Rauchmelder Büro OG 11",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-19",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-19",
+      "name": "Rauchmelder Büro OG 12",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DET-OG-20",
+      "type": "DETECTOR",
+      "system": "GMA",
+      "location_id": "OG-20",
+      "name": "Rauchmelder Büro OG 13",
+      "symbol": "gma.smoke_detector",
+      "parent_id": "BMZ-01"
+    },
+    {
+      "id": "DDC-01",
+      "type": "CONTROLLER",
+      "system": "GA",
+      "location_id": "EG-01",
+      "name": "Gebäudeleittechnik-Station (DDC)",
+      "tag": "=GA+EG.01-DDC01",
+      "bmk": {
+        "function": "GA",
+        "location": "EG.01",
+        "product": "DDC01"
+      },
+      "symbol": "ga.ddc"
+    },
+    {
+      "id": "SMGW-01",
+      "type": "SMGW",
+      "system": "GA",
+      "location_id": "EG-01",
+      "name": "Smart-Meter-Gateway",
+      "tag": "=GA+EG.01-GW1",
+      "bmk": {
+        "function": "GA",
+        "location": "EG.01",
+        "product": "GW1"
+      },
+      "symbol": "ga.smgw",
+      "parent_id": "DDC-01"
+    },
+    {
+      "id": "CTRL-EG-01",
+      "type": "CONTROLLER",
+      "system": "GA",
+      "location_id": "EG-01",
+      "name": "Raumcontroller EG Zone 1",
+      "symbol": "ga.controller",
+      "parent_id": "DDC-01"
+    },
+    {
+      "id": "SENSOR-EG-01",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "EG-02",
+      "name": "Raumtemperatursensor Flur EG Nord",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-EG-01"
+    },
+    {
+      "id": "SENSOR-EG-02",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "EG-05",
+      "name": "CO2-Sensor Teeküche EG",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-EG-01"
+    },
+    {
+      "id": "CTRL-EG-02",
+      "type": "CONTROLLER",
+      "system": "GA",
+      "location_id": "EG-06",
+      "name": "Raumcontroller EG Zone 2",
+      "symbol": "ga.controller",
+      "parent_id": "DDC-01"
+    },
+    {
+      "id": "SENSOR-EG-03",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "EG-07",
+      "name": "Raumtemperatursensor Kopierraum EG",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-EG-02"
+    },
+    {
+      "id": "SENSOR-EG-04",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "EG-10",
+      "name": "CO2-Sensor Büro EG 02",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-EG-02"
+    },
+    {
+      "id": "CTRL-EG-03",
+      "type": "CONTROLLER",
+      "system": "GA",
+      "location_id": "EG-11",
+      "name": "Raumcontroller EG Zone 3",
+      "symbol": "ga.controller",
+      "parent_id": "DDC-01"
+    },
+    {
+      "id": "SENSOR-EG-05",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "EG-12",
+      "name": "Raumtemperatursensor Büro EG 04",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-EG-03"
+    },
+    {
+      "id": "SENSOR-EG-06",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "EG-15",
+      "name": "CO2-Sensor Büro EG 07",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-EG-03"
+    },
+    {
+      "id": "CTRL-EG-04",
+      "type": "CONTROLLER",
+      "system": "GA",
+      "location_id": "EG-16",
+      "name": "Raumcontroller EG Zone 4",
+      "symbol": "ga.controller",
+      "parent_id": "DDC-01"
+    },
+    {
+      "id": "SENSOR-EG-07",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "EG-17",
+      "name": "Raumtemperatursensor Büro EG 09",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-EG-04"
+    },
+    {
+      "id": "SENSOR-EG-08",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "EG-20",
+      "name": "CO2-Sensor Büro EG 12",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-EG-04"
+    },
+    {
+      "id": "CTRL-OG-01",
+      "type": "CONTROLLER",
+      "system": "GA",
+      "location_id": "OG-01",
+      "name": "Raumcontroller OG Zone 1",
+      "symbol": "ga.controller",
+      "parent_id": "DDC-01"
+    },
+    {
+      "id": "SENSOR-OG-01",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "OG-02",
+      "name": "Raumtemperatursensor Flur OG Nord",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-OG-01"
+    },
+    {
+      "id": "SENSOR-OG-02",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "OG-05",
+      "name": "CO2-Sensor Flur OG Süd",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-OG-01"
+    },
+    {
+      "id": "CTRL-OG-02",
+      "type": "CONTROLLER",
+      "system": "GA",
+      "location_id": "OG-06",
+      "name": "Raumcontroller OG Zone 2",
+      "symbol": "ga.controller",
+      "parent_id": "DDC-01"
+    },
+    {
+      "id": "SENSOR-OG-03",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "OG-07",
+      "name": "Raumtemperatursensor Besprechung OG 2",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-OG-02"
+    },
+    {
+      "id": "SENSOR-OG-04",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "OG-10",
+      "name": "CO2-Sensor Büro OG 03",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-OG-02"
+    },
+    {
+      "id": "CTRL-OG-03",
+      "type": "CONTROLLER",
+      "system": "GA",
+      "location_id": "OG-11",
+      "name": "Raumcontroller OG Zone 3",
+      "symbol": "ga.controller",
+      "parent_id": "DDC-01"
+    },
+    {
+      "id": "SENSOR-OG-05",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "OG-12",
+      "name": "Raumtemperatursensor Büro OG 05",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-OG-03"
+    },
+    {
+      "id": "SENSOR-OG-06",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "OG-15",
+      "name": "CO2-Sensor Büro OG 08",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-OG-03"
+    },
+    {
+      "id": "CTRL-OG-04",
+      "type": "CONTROLLER",
+      "system": "GA",
+      "location_id": "OG-16",
+      "name": "Raumcontroller OG Zone 4",
+      "symbol": "ga.controller",
+      "parent_id": "DDC-01"
+    },
+    {
+      "id": "SENSOR-OG-07",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "OG-17",
+      "name": "Raumtemperatursensor Büro OG 10",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-OG-04"
+    },
+    {
+      "id": "SENSOR-OG-08",
+      "type": "SENSOR",
+      "system": "GA",
+      "location_id": "OG-20",
+      "name": "CO2-Sensor Büro OG 13",
+      "symbol": "ga.sensor",
+      "parent_id": "CTRL-OG-04"
+    }
+  ],
+  "edges": [
+    {
+      "id": "K-201",
+      "from": "UV-EG-01",
+      "from_port": "F1",
+      "to": "AD-EG-01",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-301",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-202",
+      "from": "AD-EG-01",
+      "to": "S-EG-01",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-302",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-203",
+      "from": "AD-EG-01",
+      "to": "SW-EG-01",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-303",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-204",
+      "from": "SW-EG-01",
+      "to": "L-EG-01",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-304",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-205",
+      "from": "AD-EG-01",
+      "to": "S-EG-02",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-305",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-206",
+      "from": "AD-EG-01",
+      "to": "SW-EG-02",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-306",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-207",
+      "from": "SW-EG-02",
+      "to": "L-EG-02",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-307",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-208",
+      "from": "UV-EG-01",
+      "from_port": "F2",
+      "to": "AD-EG-02",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-308",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-209",
+      "from": "AD-EG-02",
+      "to": "S-EG-03",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-309",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-210",
+      "from": "AD-EG-02",
+      "to": "SW-EG-03",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-310",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-211",
+      "from": "SW-EG-03",
+      "to": "L-EG-03",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-311",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-212",
+      "from": "AD-EG-02",
+      "to": "S-EG-04",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-312",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-213",
+      "from": "AD-EG-02",
+      "to": "SW-EG-04",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-313",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-214",
+      "from": "SW-EG-04",
+      "to": "L-EG-04",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-314",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-215",
+      "from": "UV-EG-01",
+      "from_port": "F3",
+      "to": "AD-EG-03",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-315",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-216",
+      "from": "AD-EG-03",
+      "to": "S-EG-05",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-316",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-217",
+      "from": "AD-EG-03",
+      "to": "SW-EG-05",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-317",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-218",
+      "from": "SW-EG-05",
+      "to": "L-EG-05",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-318",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-219",
+      "from": "AD-EG-03",
+      "to": "S-EG-06",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-319",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-220",
+      "from": "AD-EG-03",
+      "to": "SW-EG-06",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-320",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-221",
+      "from": "SW-EG-06",
+      "to": "L-EG-06",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-321",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-222",
+      "from": "UV-EG-01",
+      "from_port": "F4",
+      "to": "AD-EG-04",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-322",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-223",
+      "from": "AD-EG-04",
+      "to": "S-EG-07",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-323",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-224",
+      "from": "AD-EG-04",
+      "to": "SW-EG-07",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-324",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-225",
+      "from": "SW-EG-07",
+      "to": "L-EG-07",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-325",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-226",
+      "from": "AD-EG-04",
+      "to": "S-EG-08",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-326",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-227",
+      "from": "AD-EG-04",
+      "to": "SW-EG-08",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-327",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-228",
+      "from": "SW-EG-08",
+      "to": "L-EG-08",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-328",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-229",
+      "from": "UV-EG-01",
+      "from_port": "F5",
+      "to": "AD-EG-05",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-329",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-230",
+      "from": "AD-EG-05",
+      "to": "S-EG-09",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-330",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-231",
+      "from": "AD-EG-05",
+      "to": "SW-EG-09",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-331",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-232",
+      "from": "SW-EG-09",
+      "to": "L-EG-09",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-332",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-233",
+      "from": "AD-EG-05",
+      "to": "S-EG-10",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-333",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-234",
+      "from": "AD-EG-05",
+      "to": "SW-EG-10",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-334",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-235",
+      "from": "SW-EG-10",
+      "to": "L-EG-10",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-335",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-236",
+      "from": "UV-EG-02",
+      "from_port": "F1",
+      "to": "AD-EG-06",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-336",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-237",
+      "from": "AD-EG-06",
+      "to": "S-EG-11",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-337",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-238",
+      "from": "AD-EG-06",
+      "to": "SW-EG-11",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-338",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-239",
+      "from": "SW-EG-11",
+      "to": "L-EG-11",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-339",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-240",
+      "from": "AD-EG-06",
+      "to": "S-EG-12",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-340",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-241",
+      "from": "AD-EG-06",
+      "to": "SW-EG-12",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-341",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-242",
+      "from": "SW-EG-12",
+      "to": "L-EG-12",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-342",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-243",
+      "from": "UV-EG-02",
+      "from_port": "F2",
+      "to": "AD-EG-07",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-343",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-244",
+      "from": "AD-EG-07",
+      "to": "S-EG-13",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-344",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-245",
+      "from": "AD-EG-07",
+      "to": "SW-EG-13",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-345",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-246",
+      "from": "SW-EG-13",
+      "to": "L-EG-13",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-346",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-247",
+      "from": "AD-EG-07",
+      "to": "S-EG-14",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-347",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-248",
+      "from": "AD-EG-07",
+      "to": "SW-EG-14",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-348",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-249",
+      "from": "SW-EG-14",
+      "to": "L-EG-14",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-349",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-250",
+      "from": "UV-EG-02",
+      "from_port": "F3",
+      "to": "AD-EG-08",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-350",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-251",
+      "from": "AD-EG-08",
+      "to": "S-EG-15",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-351",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-252",
+      "from": "AD-EG-08",
+      "to": "SW-EG-15",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-352",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-253",
+      "from": "SW-EG-15",
+      "to": "L-EG-15",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-353",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-254",
+      "from": "AD-EG-08",
+      "to": "S-EG-16",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-354",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-255",
+      "from": "AD-EG-08",
+      "to": "SW-EG-16",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-355",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-256",
+      "from": "SW-EG-16",
+      "to": "L-EG-16",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-356",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-257",
+      "from": "UV-EG-02",
+      "from_port": "F4",
+      "to": "AD-EG-09",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-357",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-258",
+      "from": "AD-EG-09",
+      "to": "S-EG-17",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-358",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-259",
+      "from": "AD-EG-09",
+      "to": "SW-EG-17",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-359",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-260",
+      "from": "SW-EG-17",
+      "to": "L-EG-17",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-360",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-261",
+      "from": "AD-EG-09",
+      "to": "S-EG-18",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-361",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-262",
+      "from": "AD-EG-09",
+      "to": "SW-EG-18",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-362",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-263",
+      "from": "SW-EG-18",
+      "to": "L-EG-18",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-363",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-264",
+      "from": "UV-EG-02",
+      "from_port": "F5",
+      "to": "AD-EG-10",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-364",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-265",
+      "from": "AD-EG-10",
+      "to": "S-EG-19",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-365",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-266",
+      "from": "AD-EG-10",
+      "to": "SW-EG-19",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-366",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-267",
+      "from": "SW-EG-19",
+      "to": "L-EG-19",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-367",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-268",
+      "from": "AD-EG-10",
+      "to": "S-EG-20",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-368",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-269",
+      "from": "AD-EG-10",
+      "to": "SW-EG-20",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-369",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-270",
+      "from": "SW-EG-20",
+      "to": "L-EG-20",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-370",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-271",
+      "from": "UV-OG-01",
+      "from_port": "F1",
+      "to": "AD-OG-02",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-371",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-272",
+      "from": "AD-OG-02",
+      "to": "S-OG-01",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-372",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-273",
+      "from": "AD-OG-02",
+      "to": "SW-OG-01",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-373",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-274",
+      "from": "SW-OG-01",
+      "to": "L-OG-01",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-374",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-275",
+      "from": "AD-OG-02",
+      "to": "S-OG-02",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-375",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-276",
+      "from": "AD-OG-02",
+      "to": "SW-OG-02",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-376",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-277",
+      "from": "SW-OG-02",
+      "to": "L-OG-02",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-377",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-278",
+      "from": "UV-OG-01",
+      "from_port": "F2",
+      "to": "AD-OG-03",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-378",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-279",
+      "from": "AD-OG-03",
+      "to": "S-OG-05",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-379",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-280",
+      "from": "AD-OG-03",
+      "to": "SW-OG-05",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-380",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-281",
+      "from": "SW-OG-05",
+      "to": "L-OG-05",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-381",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-282",
+      "from": "AD-OG-03",
+      "to": "S-OG-06",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-382",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-283",
+      "from": "AD-OG-03",
+      "to": "SW-OG-06",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-383",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-284",
+      "from": "SW-OG-06",
+      "to": "L-OG-06",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-384",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-285",
+      "from": "UV-OG-01",
+      "from_port": "F3",
+      "to": "AD-OG-04",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-385",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-286",
+      "from": "AD-OG-04",
+      "to": "S-OG-07",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-386",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-287",
+      "from": "AD-OG-04",
+      "to": "SW-OG-07",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-387",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-288",
+      "from": "SW-OG-07",
+      "to": "L-OG-07",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-388",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-289",
+      "from": "AD-OG-04",
+      "to": "S-OG-08",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-389",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-290",
+      "from": "AD-OG-04",
+      "to": "SW-OG-08",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-390",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-291",
+      "from": "SW-OG-08",
+      "to": "L-OG-08",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-391",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-292",
+      "from": "UV-OG-01",
+      "from_port": "F4",
+      "to": "AD-OG-05",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-392",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-293",
+      "from": "AD-OG-05",
+      "to": "S-OG-09",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-393",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-294",
+      "from": "AD-OG-05",
+      "to": "SW-OG-09",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-394",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-295",
+      "from": "SW-OG-09",
+      "to": "L-OG-09",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-395",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-296",
+      "from": "AD-OG-05",
+      "to": "S-OG-10",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-396",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-297",
+      "from": "AD-OG-05",
+      "to": "SW-OG-10",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-397",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-298",
+      "from": "SW-OG-10",
+      "to": "L-OG-10",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-398",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-299",
+      "from": "UV-OG-01",
+      "from_port": "F5",
+      "to": "AD-OG-01",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-399",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-300",
+      "from": "AD-OG-01",
+      "to": "S-OG-03-1",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-400",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-301",
+      "from": "S-OG-03-1",
+      "to": "S-OG-03-2",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-401",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-302",
+      "from": "S-OG-03-2",
+      "to": "S-OG-04-1",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-402",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-303",
+      "from": "S-OG-04-1",
+      "to": "S-OG-04-2",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-403",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-304",
+      "from": "AD-OG-01",
+      "to": "SW-OG-03",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-404",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-305",
+      "from": "SW-OG-03",
+      "to": "L-OG-03",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-405",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-306",
+      "from": "AD-OG-01",
+      "to": "SW-OG-04",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-406",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-307",
+      "from": "SW-OG-04",
+      "to": "L-OG-04",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-407",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-308",
+      "from": "UV-OG-02",
+      "from_port": "F1",
+      "to": "AD-OG-06",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-408",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-309",
+      "from": "AD-OG-06",
+      "to": "S-OG-11",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-409",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-310",
+      "from": "AD-OG-06",
+      "to": "SW-OG-11",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-410",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-311",
+      "from": "SW-OG-11",
+      "to": "L-OG-11",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-411",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-312",
+      "from": "AD-OG-06",
+      "to": "S-OG-12",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-412",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-313",
+      "from": "AD-OG-06",
+      "to": "SW-OG-12",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-413",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-314",
+      "from": "SW-OG-12",
+      "to": "L-OG-12",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-414",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-315",
+      "from": "UV-OG-02",
+      "from_port": "F2",
+      "to": "AD-OG-07",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-415",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-316",
+      "from": "AD-OG-07",
+      "to": "S-OG-13",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-416",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-317",
+      "from": "AD-OG-07",
+      "to": "SW-OG-13",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-417",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-318",
+      "from": "SW-OG-13",
+      "to": "L-OG-13",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-418",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-319",
+      "from": "AD-OG-07",
+      "to": "S-OG-14",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-419",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-320",
+      "from": "AD-OG-07",
+      "to": "SW-OG-14",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-420",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-321",
+      "from": "SW-OG-14",
+      "to": "L-OG-14",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-421",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-322",
+      "from": "UV-OG-02",
+      "from_port": "F3",
+      "to": "AD-OG-08",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-422",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-323",
+      "from": "AD-OG-08",
+      "to": "S-OG-15",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-423",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-324",
+      "from": "AD-OG-08",
+      "to": "SW-OG-15",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-424",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-325",
+      "from": "SW-OG-15",
+      "to": "L-OG-15",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-425",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-326",
+      "from": "AD-OG-08",
+      "to": "S-OG-16",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-426",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-327",
+      "from": "AD-OG-08",
+      "to": "SW-OG-16",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-427",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-328",
+      "from": "SW-OG-16",
+      "to": "L-OG-16",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-428",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-329",
+      "from": "UV-OG-02",
+      "from_port": "F4",
+      "to": "AD-OG-09",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-429",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-330",
+      "from": "AD-OG-09",
+      "to": "S-OG-17",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-430",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-331",
+      "from": "AD-OG-09",
+      "to": "SW-OG-17",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-431",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-332",
+      "from": "SW-OG-17",
+      "to": "L-OG-17",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-432",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-333",
+      "from": "AD-OG-09",
+      "to": "S-OG-18",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-433",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-334",
+      "from": "AD-OG-09",
+      "to": "SW-OG-18",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-434",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 7,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-335",
+      "from": "SW-OG-18",
+      "to": "L-OG-18",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-435",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 8.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-336",
+      "from": "UV-OG-02",
+      "from_port": "F5",
+      "to": "AD-OG-10",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-436",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 9.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-337",
+      "from": "AD-OG-10",
+      "to": "S-OG-19",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-437",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 10.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-338",
+      "from": "AD-OG-10",
+      "to": "SW-OG-19",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-438",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 11,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-339",
+      "from": "SW-OG-19",
+      "to": "L-OG-19",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-439",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 12.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-340",
+      "from": "AD-OG-10",
+      "to": "S-OG-20",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-440",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 13,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-341",
+      "from": "AD-OG-10",
+      "to": "SW-OG-20",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-441",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 4,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-342",
+      "from": "SW-OG-20",
+      "to": "L-OG-20",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-442",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5.5,
+      "attrs": {
+        "reserve_pct": 15
+      }
+    },
+    {
+      "id": "K-001",
+      "from": "HVP-01",
+      "from_port": "F1",
+      "to": "UV-EG-01",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-101",
+      "cable_type": "NYM-J 5x16",
+      "length_m": 14.5,
+      "attrs": {
+        "reserve_pct": 10
+      }
+    },
+    {
+      "id": "K-002",
+      "from": "HVP-01",
+      "from_port": "F2",
+      "to": "UV-EG-02",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-102",
+      "cable_type": "NYM-J 5x16",
+      "length_m": 19,
+      "attrs": {
+        "reserve_pct": 10
+      }
+    },
+    {
+      "id": "K-003",
+      "from": "HVP-01",
+      "from_port": "F3",
+      "to": "UV-OG-01",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-103",
+      "cable_type": "NYM-J 5x16",
+      "length_m": 38,
+      "attrs": {
+        "reserve_pct": 10
+      }
+    },
+    {
+      "id": "K-004",
+      "from": "HVP-01",
+      "from_port": "F4",
+      "to": "UV-OG-02",
+      "system": "ELT",
+      "role": "power",
+      "tag": "W-104",
+      "cable_type": "NYM-J 5x16",
+      "length_m": 42.5,
+      "attrs": {
+        "reserve_pct": 10
+      }
+    },
+    {
+      "id": "K-501",
+      "from": "BMZ-01",
+      "to": "DET-EG-01",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-501",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 18
+    },
+    {
+      "id": "K-502",
+      "from": "DET-EG-01",
+      "to": "DET-EG-02",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-502",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 12.5
+    },
+    {
+      "id": "K-503",
+      "from": "DET-EG-02",
+      "to": "DET-EG-03",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-503",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 9
+    },
+    {
+      "id": "K-504",
+      "from": "DET-EG-03",
+      "to": "DET-EG-04",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-504",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 21
+    },
+    {
+      "id": "K-505",
+      "from": "DET-EG-04",
+      "to": "DET-EG-05",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-505",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 11.5
+    },
+    {
+      "id": "K-506",
+      "from": "DET-EG-05",
+      "to": "DET-EG-06",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-506",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 13
+    },
+    {
+      "id": "K-507",
+      "from": "DET-EG-06",
+      "to": "DET-EG-07",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-507",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 19.5
+    },
+    {
+      "id": "K-508",
+      "from": "DET-EG-07",
+      "to": "DET-EG-08",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-508",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 10
+    },
+    {
+      "id": "K-509",
+      "from": "DET-EG-08",
+      "to": "DET-EG-09",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-509",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 14.5
+    },
+    {
+      "id": "K-510",
+      "from": "DET-EG-09",
+      "to": "DET-EG-10",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-510",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 16
+    },
+    {
+      "id": "K-511",
+      "from": "DET-EG-10",
+      "to": "DET-EG-11",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-511",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 18
+    },
+    {
+      "id": "K-512",
+      "from": "DET-EG-11",
+      "to": "DET-EG-12",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-512",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 12.5
+    },
+    {
+      "id": "K-513",
+      "from": "DET-EG-12",
+      "to": "DET-EG-13",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-513",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 9
+    },
+    {
+      "id": "K-514",
+      "from": "DET-EG-13",
+      "to": "DET-EG-14",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-514",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 21
+    },
+    {
+      "id": "K-515",
+      "from": "DET-EG-14",
+      "to": "DET-EG-15",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-515",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 11.5
+    },
+    {
+      "id": "K-516",
+      "from": "DET-EG-15",
+      "to": "DET-EG-16",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-516",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 13
+    },
+    {
+      "id": "K-517",
+      "from": "DET-EG-16",
+      "to": "DET-EG-17",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-517",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 19.5
+    },
+    {
+      "id": "K-518",
+      "from": "DET-EG-17",
+      "to": "DET-EG-18",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-518",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 10
+    },
+    {
+      "id": "K-519",
+      "from": "DET-EG-18",
+      "to": "DET-EG-19",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-519",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 14.5
+    },
+    {
+      "id": "K-520",
+      "from": "DET-EG-19",
+      "to": "DET-EG-20",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-520",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 16
+    },
+    {
+      "id": "K-521",
+      "from": "DET-EG-20",
+      "to": "DET-OG-01",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-521",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 20.5
+    },
+    {
+      "id": "K-522",
+      "from": "DET-OG-01",
+      "to": "DET-OG-02",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-522",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 15
+    },
+    {
+      "id": "K-523",
+      "from": "DET-OG-02",
+      "to": "DET-OG-03",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-523",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 11.5
+    },
+    {
+      "id": "K-524",
+      "from": "DET-OG-03",
+      "to": "DET-OG-04",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-524",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 23.5
+    },
+    {
+      "id": "K-525",
+      "from": "DET-OG-04",
+      "to": "DET-OG-05",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-525",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 14
+    },
+    {
+      "id": "K-526",
+      "from": "DET-OG-05",
+      "to": "DET-OG-06",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-526",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 15.5
+    },
+    {
+      "id": "K-527",
+      "from": "DET-OG-06",
+      "to": "DET-OG-07",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-527",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 22
+    },
+    {
+      "id": "K-528",
+      "from": "DET-OG-07",
+      "to": "DET-OG-08",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-528",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 12.5
+    },
+    {
+      "id": "K-529",
+      "from": "DET-OG-08",
+      "to": "DET-OG-09",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-529",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 17
+    },
+    {
+      "id": "K-530",
+      "from": "DET-OG-09",
+      "to": "DET-OG-10",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-530",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 18.5
+    },
+    {
+      "id": "K-531",
+      "from": "DET-OG-10",
+      "to": "DET-OG-11",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-531",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 20.5
+    },
+    {
+      "id": "K-532",
+      "from": "DET-OG-11",
+      "to": "DET-OG-12",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-532",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 15
+    },
+    {
+      "id": "K-533",
+      "from": "DET-OG-12",
+      "to": "DET-OG-13",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-533",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 11.5
+    },
+    {
+      "id": "K-534",
+      "from": "DET-OG-13",
+      "to": "DET-OG-14",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-534",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 23.5
+    },
+    {
+      "id": "K-535",
+      "from": "DET-OG-14",
+      "to": "DET-OG-15",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-535",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 14
+    },
+    {
+      "id": "K-536",
+      "from": "DET-OG-15",
+      "to": "DET-OG-16",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-536",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 15.5
+    },
+    {
+      "id": "K-537",
+      "from": "DET-OG-16",
+      "to": "DET-OG-17",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-537",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 22
+    },
+    {
+      "id": "K-538",
+      "from": "DET-OG-17",
+      "to": "DET-OG-18",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-538",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 12.5
+    },
+    {
+      "id": "K-539",
+      "from": "DET-OG-18",
+      "to": "DET-OG-19",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-539",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 17
+    },
+    {
+      "id": "K-540",
+      "from": "DET-OG-19",
+      "to": "DET-OG-20",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-540",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 18.5
+    },
+    {
+      "id": "K-541",
+      "from": "DET-OG-20",
+      "to": "BMZ-01",
+      "system": "GMA",
+      "role": "data",
+      "ring_id": "L1",
+      "tag": "W-541",
+      "cable_type": "J-Y(St)Y 2x2x0.8",
+      "length_m": 20.5
+    },
+    {
+      "id": "K-601",
+      "from": "DDC-01",
+      "to": "SMGW-01",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-601",
+      "cable_type": "Cat.7 S/FTP",
+      "length_m": 3
+    },
+    {
+      "id": "K-602",
+      "from": "DDC-01",
+      "to": "CTRL-EG-01",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-602",
+      "cable_type": "Cat.7 S/FTP",
+      "length_m": 8
+    },
+    {
+      "id": "K-603",
+      "from": "DDC-01",
+      "to": "CTRL-EG-02",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-603",
+      "cable_type": "Cat.7 S/FTP",
+      "length_m": 14.5
+    },
+    {
+      "id": "K-604",
+      "from": "DDC-01",
+      "to": "CTRL-EG-03",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-604",
+      "cable_type": "Cat.7 S/FTP",
+      "length_m": 22
+    },
+    {
+      "id": "K-605",
+      "from": "DDC-01",
+      "to": "CTRL-EG-04",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-605",
+      "cable_type": "Cat.7 S/FTP",
+      "length_m": 27.5
+    },
+    {
+      "id": "K-606",
+      "from": "DDC-01",
+      "to": "CTRL-OG-01",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-606",
+      "cable_type": "Cat.7 S/FTP",
+      "length_m": 31
+    },
+    {
+      "id": "K-607",
+      "from": "DDC-01",
+      "to": "CTRL-OG-02",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-607",
+      "cable_type": "Cat.7 S/FTP",
+      "length_m": 36.5
+    },
+    {
+      "id": "K-608",
+      "from": "DDC-01",
+      "to": "CTRL-OG-03",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-608",
+      "cable_type": "Cat.7 S/FTP",
+      "length_m": 41
+    },
+    {
+      "id": "K-609",
+      "from": "DDC-01",
+      "to": "CTRL-OG-04",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-609",
+      "cable_type": "Cat.7 S/FTP",
+      "length_m": 46.5
+    },
+    {
+      "id": "K-610",
+      "from": "CTRL-EG-01",
+      "to": "SENSOR-EG-01",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-610",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 6.5
+    },
+    {
+      "id": "K-611",
+      "from": "CTRL-EG-01",
+      "to": "SENSOR-EG-02",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-611",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 7
+    },
+    {
+      "id": "K-612",
+      "from": "CTRL-EG-02",
+      "to": "SENSOR-EG-03",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-612",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 8
+    },
+    {
+      "id": "K-613",
+      "from": "CTRL-EG-02",
+      "to": "SENSOR-EG-04",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-613",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 9.5
+    },
+    {
+      "id": "K-614",
+      "from": "CTRL-EG-03",
+      "to": "SENSOR-EG-05",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-614",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 5.5
+    },
+    {
+      "id": "K-615",
+      "from": "CTRL-EG-03",
+      "to": "SENSOR-EG-06",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-615",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 6
+    },
+    {
+      "id": "K-616",
+      "from": "CTRL-EG-04",
+      "to": "SENSOR-EG-07",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-616",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 7.5
+    },
+    {
+      "id": "K-617",
+      "from": "CTRL-EG-04",
+      "to": "SENSOR-EG-08",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-617",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 8.5
+    },
+    {
+      "id": "K-618",
+      "from": "CTRL-OG-01",
+      "to": "SENSOR-OG-01",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-618",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 10
+    },
+    {
+      "id": "K-619",
+      "from": "CTRL-OG-01",
+      "to": "SENSOR-OG-02",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-619",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 11
+    },
+    {
+      "id": "K-620",
+      "from": "CTRL-OG-02",
+      "to": "SENSOR-OG-03",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-620",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 12.5
+    },
+    {
+      "id": "K-621",
+      "from": "CTRL-OG-02",
+      "to": "SENSOR-OG-04",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-621",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 13
+    },
+    {
+      "id": "K-622",
+      "from": "CTRL-OG-03",
+      "to": "SENSOR-OG-05",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-622",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 9
+    },
+    {
+      "id": "K-623",
+      "from": "CTRL-OG-03",
+      "to": "SENSOR-OG-06",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-623",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 10.5
+    },
+    {
+      "id": "K-624",
+      "from": "CTRL-OG-04",
+      "to": "SENSOR-OG-07",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-624",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 11.5
+    },
+    {
+      "id": "K-625",
+      "from": "CTRL-OG-04",
+      "to": "SENSOR-OG-08",
+      "system": "GA",
+      "role": "data",
+      "tag": "W-625",
+      "cable_type": "LiYCY 2x2x0.8",
+      "length_m": 12
+    },
+    {
+      "id": "K-401",
+      "from": "HVP-01",
+      "from_port": "F6",
+      "to": "BMZ-01",
+      "system": "ELT",
+      "role": "supply",
+      "tag": "W-901",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 6.5
+    },
+    {
+      "id": "K-402",
+      "from": "HVP-01",
+      "from_port": "F5",
+      "to": "DDC-01",
+      "system": "ELT",
+      "role": "supply",
+      "tag": "W-902",
+      "cable_type": "NYM-J 3x1.5",
+      "length_m": 5
+    }
+  ]
+}
