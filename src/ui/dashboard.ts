@@ -343,7 +343,7 @@ export function renderDashboard(root: HTMLElement, model: DashboardModel): void 
     <div class="page-shell">
       <header class="app-header">
         <div>
-          <p class="eyebrow">Meilenstein 2.5 · Daten &amp; Prüfung (Schema v2)</p>
+          <p class="eyebrow">Meilenstein 3 · Daten &amp; Prüfung (Schema v2)</p>
           <h1>TGA-Schema-Explorer</h1>
           <p class="subtitle">Attributierte Gebäudestrukturen · getrennte Raum- und Technikhierarchie · Gewerke mit Schnittstellen · lokal im Browser</p>
         </div>

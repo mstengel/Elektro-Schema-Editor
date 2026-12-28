@@ -122,6 +122,17 @@ export class SymbolAssetStore {
     return this.assets.get(symbolId);
   }
 
+  /** Registriert ein lokal hochgeladenes Symbol für die Sitzung. */
+  setAsset(symbolId: string, asset: LoadedSymbolAsset): void {
+    this.assets.set(symbolId, asset);
+    this.failures.delete(symbolId);
+  }
+
+  /** Entfernt ein zuvor lokal registriertes Symbol wieder. */
+  removeAsset(symbolId: string): void {
+    this.assets.delete(symbolId);
+  }
+
   getFailure(symbolId: string): string | undefined {
     return this.failures.get(symbolId);
   }
@@ -246,4 +257,18 @@ export function effectiveSymbolId(
 ): string | undefined {
   if (!overrides.has(key)) return originalSymbol;
   return overrides.get(key) ?? undefined;
+}
+
+
+/** Parst und säubert SVG-Text (z. B. aus einem lokalen Upload) als Asset. */
+export function createSvgAssetFromText(text: string): SvgAsset {
+  return parseSvgAsset(text);
+}
+
+/** Erzeugt ein PNG-Asset aus einem Blob (z. B. lokalem Upload) als Objekt-URL. */
+export function createPngAssetFromBlob(blob: Blob): PngAsset {
+  if (typeof URL.createObjectURL !== 'function') {
+    throw new Error('Blob-URLs sind in dieser Umgebung nicht verfügbar');
+  }
+  return { format: 'png', href: URL.createObjectURL(blob) };
 }

@@ -270,7 +270,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
           <span class="brand-mark" aria-hidden="true">TGA</span>
           <div class="brand-text">
             <strong>TGA-Schema-Explorer</strong>
-            <span>Meilenstein 2.5 · Gewerke- &amp; Ortsansichten</span>
+            <span>Meilenstein 3 · Gewerke- &amp; Ortsansichten</span>
           </div>
         </div>
         <div class="topbar-project">
@@ -281,6 +281,11 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
           <div class="view-switch" role="group" aria-label="Ansicht wählen">
             <button type="button" class="view-btn" id="btn-view-technik" data-action="switch-view" data-value="technik">Technik</button>
             <button type="button" class="view-btn" id="btn-view-ort" data-action="switch-view" data-value="ort">Ort</button>
+          </div>
+          <div class="view-switch" role="group" aria-label="Werkzeuge">
+            <a class="view-btn" href="#editor">Editor</a>
+            <a class="view-btn" href="#symbole">Symbole</a>
+            <a class="view-btn" href="#berichte">Berichte</a>
           </div>
           <span class="validation-badge" id="topbar-validation"></span>
           <button type="button" class="btn btn-ghost" id="btn-diagnostics">Daten &amp; Prüfung</button>
@@ -1157,7 +1162,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
           ).join('')}
         </div>
       </section>
-      <p class="hint">Symbolzuordnungen im Inspektor gelten für diese Vorschau. Dauerhaftes Bearbeiten und Reports folgen in Meilenstein 3.</p>
+      <p class="hint">Symbolzuordnungen im Inspektor gelten für diese Vorschau. Dauerhaftes Bearbeiten, Symbol-Uploads mit Manifest-Export und Reports findest du über die Navigation (Editor, Symbole, Berichte).</p>
     </div>`;
   }
 

@@ -2,7 +2,7 @@
 
 Browserbasiertes Text-to-Diagram- und Auswertungswerkzeug für attributierte Gebäudestrukturen (Elektro, GMA, Gebäudeautomation, Brandschutz/Sicherheit).
 
-Aktueller Stand: **Meilenstein 2.5 – Gewerke, Schnittstellen, Ringe & Ortsansicht** (Schema v2, getrennte Raum- und Technikhierarchie, eigene Ansicht je Gewerk, deterministisches Flächenlayout `Fläche 2D` mit eigenständigen Karten und unsichtbaren Bereichen als Standard sowie klassischer ELK-Fallback, Schnittstellen-Badges mit optionalem Overlay, Ringe als Ringkette, kollisionsfreie Kantenbeschriftung mit Tag-Pill-Fallback, Ortsansicht Gebäude → Geschoss → Raum mit optionalen Kabeln). Die Beispieldaten bilden ein **Bürogebäude mit 40 Räumen auf zwei Geschossen** ab (215 Geräte, 214 Kanten, 26 Ports) – inklusive ELT-Feldszenario mit Abzweigdose, vier 3er-Steckdosen und zwei Leuchtenzweigen. Das M1-Dashboard bleibt unter „Daten & Prüfung“ erreichbar.
+Aktueller Stand: **Meilenstein 3 – Editor, Symbolbibliothek & Live-Auswertungen** (Schema v2). Aufbauend auf Meilenstein 2.5 (getrennte Raum- und Technikhierarchie, eigene Ansicht je Gewerk, deterministisches Flächenlayout `Fläche 2D` mit eigenständigen Karten und unsichtbaren Bereichen als Standard sowie klassischer ELK-Fallback, Schnittstellen-Badges mit optionalem Overlay, Ringe als Ringkette, kollisionsfreie Kantenbeschriftung mit Tag-Pill-Fallback, Ortsansicht Gebäude → Geschoss → Raum mit optionalen Kabeln) ergänzt M3 einen **YAML/JSON-Editor mit Live-Update und Tabellenansicht** (CodeMirror 6, lokal gebündelt), den **Symbole-Tab** mit Statusübersicht, Gewerkevorschau, lokalem SVG/PNG-Upload und Manifest-Export sowie den **Reports-Tab** mit Kabelliste, Leistungsbilanz, Stückliste, Missing-Symbols-Report und IDS-light-Qualitätschecks. Die Beispieldaten bilden ein **Bürogebäude mit 40 Räumen auf zwei Geschossen** ab (215 Geräte, 214 Kanten, 26 Ports) – inklusive ELT-Feldszenario mit Abzweigdose, vier 3er-Steckdosen und zwei Leuchtenzweigen. Das M1-Dashboard bleibt unter „Daten & Prüfung“ erreichbar.
 
 ## Voraussetzungen
 
@@ -34,14 +34,30 @@ Danach `http://localhost:8080/` öffnen. Die Seite lädt Beispieldaten und Symbo
 | --- | --- |
 | `#technik/<GEWERK>` (Standard: `#technik/ELT`) | Technikansicht eines Gewerks (`ELT`, `GMA`, `GA`, `BRAND`) mit Gewerk-Registern |
 | `#ort` | Ortsansicht Gebäude → Geschoss → Raum mit Geräten und optionalen Kabeln |
+| `#editor` | YAML/JSON-Editor (Split-View, Live-Update, Fehlerliste) mit Tabellenansicht für Knoten, Kanten, Ports und Spaces |
+| `#symbole` | Symbolbibliothek: Status `ok`/`missing`/`unused`, Gewerkevorschau, lokaler SVG-/PNG-Upload und Download der aktualisierten `manifest.json` |
+| `#berichte` | Live-Auswertungen: Kabelliste, Leistungsbilanz, Stückliste, Missing-Symbols-Report und IDS-light-Qualitätschecks |
 | `#diagnose` | Dashboard „Daten & Prüfung“ (Validierung, Befunde, Kennzahlen, Raum- und Gewerkebäume, Kanten, Symbole, BMK) |
 
-- Die Umschaltung **Technik / Ort** erfolgt in der Kopfzeile, die Gewerke-Register liegen über der Zeichenfläche.
+- Die Umschaltung **Technik / Ort** erfolgt in der Kopfzeile, die Gewerke-Register liegen über der Zeichenfläche; daneben führen Links zu **Editor**, **Symbole** und **Berichte**.
 - `#diagram` und unbekannte Routen fallen auf `#technik/ELT` zurück.
 - „Daten & Prüfung“ öffnet `#diagnose`; „← Zurück zum Diagramm“ führt zurück zu `#technik/ELT`.
-- Alle Ansichten arbeiten auf denselben geladenen Daten.
+- Alle Ansichten arbeiten auf demselben Sitzungszustand (`ProjectStore`): Ein gültiger Editorstand oder Symbol-Upload wirkt sofort in Diagramm, Symbolen, Berichten und Dashboard.
 
 ## Funktionsumfang
+
+### M3 – Editor, Symbolbibliothek, Live-Auswertungen
+
+- **Editor (`#editor`):** Split-View mit **CodeMirror 6** links (lokal gebündelt, keine Laufzeit-CDN) und Tabellen-/Fehlerbereich rechts. YAML/JSON-Umschalter konvertiert den Quelltext; die Live-Prüfung läuft debounct (300 ms) über `yaml` und den bestehenden Validator. Bei ungültigem Entwurf bleiben das **letzte gültige Projekt** und alle Auswertungen aktiv; Fehler erscheinen als Diagnostik im Editor (Gutter/Markierung) und als Befundliste (Schwere, Code, Meldung, Pfad/Zeile). „Beispieldaten wiederherstellen“ setzt den Ursprungstand zurück. Änderungen gelten sitzungsweit (kein `localStorage`).
+- **Tabellenansicht (im Editor):** Umschalter **Knoten / Kanten / Ports / Spaces** mit Live-Zeilenzahlen; Volltextfilter über alle Spalten (UND-Verknüpfung mehrerer Begriffe), sortierbare Spaltenköpfe (numerisch, stabil, fehlende Werte ans Ende). Knoten zeigen u. a. BMK, Tag, Typ, Raum-Pfad, Leistung, Ports und Symbol; Kanten Rolle, Ring, Schnittstelle, Kabeltyp, Länge und Reserve; Ports Gerätetyp, Klemme und Symbol; Spaces Art, Code, Pfad und Kinderzahl.
+- **Symbole (`#symbole`):** Alle IDs aus `manifest.json` und Projekt als Karten mit Statusfilter `Alle` / `ok` / `missing` / `unused`, Gewerkefilter und Suche. Vorschau in Gewerkefarben (`currentColor`) als geladenes Asset oder `TODO`-Platzhalter mit EN-81346-Kennbuchstabe. Zu `missing`-IDs (und projektbekannten neuen Symbolen) lässt sich eine lokale **SVG- oder PNG-Datei** zuordnen; die Karte zeigt sofort die Vorschau, das Diagramm nutzt das Symbol und der Status wechselt auf `ok`. Zuordnungen sind entfernbar; **`manifest.json` herunterladen** exportiert das effektive Manifest (deterministisch, validiert).
+- **Berichte (`#berichte`):** Gewerkefilter (`Alle Gewerke` oder einzeln) über fünf Register:
+  - **Kabelliste:** Summe `length_m` netto und inkl. Reservezuschlag (`attrs.reserve_pct` je Kante, sonst 0 %), gruppiert nach Gewerk und Kabeltyp, mit Ring- und Schnittstellenkennzeichnung und Summenzeile.
+  - **Leistungsbilanz:** rekursive `power_w`-Summation entlang der Versorgungsbäume bis `HVP`/`UV`, inklusive Schnittstellenversorgung (z. B. `BMZ-01` über `K-401` aus `HVP-01 (ELT)`), mit Wurzeln, Knoten und Leistungsanteilen.
+  - **Stückliste:** Knoten (inkl. eingebauter Komponenten wie `Z-01`) und Ports gruppiert nach Gewerk, Raum-Pfad (`spaces`), `type` bzw. `device_type`.
+  - **Missing Symbols:** fehlende bzw. nicht geladene Symbol-IDs mit `en81346_class`, Norm-Referenz, Verwendungszähler und Fundstellen (Knoten/Ports) – nach Upload entsprechend aktualisiert.
+  - **Qualitäts-Checks (IDS-light):** acht Prüfkategorien (doppelte Tags/BMKs, BMK-Kennbuchstabe vs. Typ/Gerätetyp, verwaiste Kanten, Pflichtattribute, Raum-/Systemkonflikte, unmarkierte Zyklen, fehlerhafte Ringe, Symbolprüfung) mit Bestanden-/Befundstatus und Einzelauflistung.
+- CSV-Exporte, SVG-/GraphML-Export und Deployment folgen in Meilenstein 4.
 
 ### M2.5 – Gewerke, Schnittstellen, Ringe, Ortsansicht
 
@@ -110,6 +126,11 @@ Danach `http://localhost:8080/` öffnen. Die Seite lädt Beispieldaten und Symbo
 | Filter / Symbole / Kantenbeschriftung / Port-Details / Overlay / Kabel | Seitenleiste links |
 | Symbol ändern / zurücksetzen | Inspektor rechts (gilt nur für die Sitzung) |
 | Zum Dashboard und zurück | „Daten & Prüfung“ / „← Zurück zum Diagramm“ |
+| Quelltext bearbeiten | `#editor`: links tippen (Live-Update nach 300 ms), Format `YAML`/`JSON`, „Beispieldaten wiederherstellen“ |
+| Tabelle filtern / sortieren | `#editor`: Filterfeld rechts, Spaltenkopf anklicken (auf-/absteigend) |
+| Befunde ansehen | `#editor`: Register „Fehler“ oder „Befunde anzeigen“ |
+| Symbol zuordnen | `#symbole`: Karte → „SVG/PNG zuordnen“, danach „manifest.json herunterladen“ |
+| Bericht wählen | `#berichte`: Register Kabelliste / Leistungsbilanz / Stückliste / Missing Symbols / Qualitäts-Checks, Gewerkefilter rechts oben |
 
 ## Projektstruktur
 
@@ -132,14 +153,22 @@ src/render/escape.ts         HTML-/Attribut-Escaping, Zahlenformatierung
 src/ui/diagram-app.ts        Diagramm-Shell: Zustand, Routing, Pan/Zoom, Events, Inspektor
 src/ui/diagram.css           Styling Diagramm (Gewerke, Ansichten, Karten, Chips)
 src/ui/dashboard.ts          Dashboard („Daten & Prüfung“)
-src/main.ts                  Laden, Symbol-Preload, Hash-Routing
-tests/                       Vitest-Unit-Tests (Domäne, Layout, Renderer)
+src/app-store.ts             Sitzungszustand (ProjectStore): Quelltext, letztes gültiges Projekt, Manifest-Uploads
+src/domain/reports.ts        M3-Auswertungen (Kabelliste, Leistungsbilanz, Stückliste, Missing Symbols, IDS-light)
+src/ui/app-nav.ts            Gemeinsame M3-Kopfzeile und Validierungs-Badge
+src/ui/editor-view.ts        CodeMirror-Editor, Fehlerliste, Tabellen-Ansicht
+src/ui/table-model.ts        Tabellenmodell, Filter und Sortierung für Knoten/Kanten/Ports/Spaces
+src/ui/symbols-view.ts       Symbole-Tab (Status, Vorschau, Upload, Manifest-Download)
+src/ui/reports-view.ts       Berichte-Tab (fünf Register, Gewerkefilter)
+src/ui/m3.css                Styling M3-Ansichten
+src/main.ts                  Laden, Symbol-Preload, ProjectStore, Hash-Routing
+tests/                       Vitest-Unit-Tests (Domäne, Layout, Renderer, M3-Auswertungen, Store, Tabellen)
 ```
 
 ## Tests
 
 ```bash
-npm test           # 10 Testdateien, 168 Tests
+npm test           # 13 Testdateien, 192 Tests
 npm run typecheck  # strikte TypeScript-Prüfung
 npm run build      # Produktionsbuild inkl. Kopie von public/symbols nach dist/symbols
 ```
@@ -162,11 +191,23 @@ Ortslayout (Container-Containment, Kabel, Filter, 240 Geräte) sowie der SVG-Ren
 (Struktur-Leisten mit Badge/Toggle, eigenständige Karten und keine `.node-container`,
 Ringkette mit gleichwertigen Kanten, integrierte Zeilen, kompakte Kantenannotationen,
 Chips, Geisterkarten, Ort-Container/Kabel, Platzhalter, Escaping, Geometrie-Erhalt beim
-Umschalten von Symbolen/Overrides, Auswahlmarkierungen, keine externen URLs). Zusätzlich
+Umschalten von Symbolen/Overrides, Auswahlmarkierungen, keine externen URLs). Dazu
+kommen M3-Tests für die Auswertungen (Kabelliste 214 Kabel / 2.395,5 m netto /
+197,625 m Reserve / 2.593,125 m brutto, 41 Ringkanten, 2 Schnittstellenkanten;
+Leistungsbilanz 36.000 W; Stückliste 215 Knoten / 26 Ports; Missing Symbols; IDS-light
+inkl. synthetischer Sonderfälle und Manifest-Serialisierung), den `ProjectStore`
+(ungültiger Entwurf behält letztes gültiges Projekt, YAML↔JSON-Konvertierung,
+Beispieldaten wiederherstellen, Symbol-Upload/-Entfernung, Manifest-Export) sowie das
+Tabellenmodell (Filter, stabile Sortierung mit `null` am Ende, Spalten/Zeilen). Zusätzlich
 wurde in Chromium per Browser-Smoke über alle Routen, Ansichten, Layout-Umschalter
 (`Fläche 2D` / `Klassisch (ELK)`), Richtungssteuerung im ELK-Fallback, Overlay, Collapse,
 Ortsansicht mit Kabeln und das Dashboard geprüft – gegen Dev-Server und statisches
 `dist/` mit dem 40-Raum-Datensatz (23 Prüfungen, ohne Konsolenfehler/Exceptions).
+Ein zweiter M3-Browser-Smoke deckt `#editor` (Live-Update gültig/ungültig, Tabellenfilter
+und -sortierung, Formatwechsel, Beispieldaten wiederherstellen), `#symbole` (Statusfilter,
+simulierter SVG-Upload, Manifest-Export, Entfernen) und `#berichte` (alle fünf Register,
+Gewerkefilter, Kennzahlen, Qualitätschecks) sowie den Fallback auf `#technik/ELT` ab
+(42 Prüfungen, ebenfalls ohne Exceptions/Konsolenfehler).
 
 ## Hinweise
 
@@ -174,9 +215,10 @@ Ortsansicht mit Kabeln und das Dashboard geprüft – gegen Dev-Server und stati
   sondern über einen lokalen Server.
 - Schema v2 ist ein direkter Schnitt ohne v1-Altimport: `spaces` ersetzen `BLDG`/`LEVEL`-Knoten
   und `location_id` ersetzt das frühere Freitextfeld `room`.
-- Symbolzuordnungen im Diagramm sind ein reines Sitzungs-Override (In-Memory); dauerhafte
-  Bearbeitung und CodeMirror-Editor folgen in Meilenstein 3.
+- Editor-Änderungen und Symbol-Uploads gelten sitzungsweit (In-Memory im `ProjectStore`,
+  kein `localStorage`); dauerhafte Speicherung erfolgt über den Manifest-Download bzw. folgt
+  mit den M4-Exporten.
 - `norm_ref` in den Beispielsymbolen ist bewusst `null`: Es werden keine Normnummern erfunden;
   redaktionelle Verweise können später ergänzt werden.
-- Nächste Schritte laut Plan: M3 (Editor/CodeMirror, Symbole-Tab, Reports) und M4
+- Nächste Schritte laut Plan: M3.5 (datengetriebenes Bündel-/Kanalrouting) und M4
   (Exporte/Deployment).
