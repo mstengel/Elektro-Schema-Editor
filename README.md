@@ -28,6 +28,14 @@ python3 -m http.server -d dist 8080
 
 Danach `http://localhost:8080/` öffnen. Die Seite lädt Beispieldaten und Symbol-Manifest relativ und funktioniert ohne externe Netzwerkzugriffe.
 
+## Deployment (GitHub Pages)
+
+Die Anwendung ist als statische Site auf GitHub Pages veröffentlicht:
+
+**https://mstengel.github.io/Elektro-Schema-Editor/**
+
+Der Workflow `.github/workflows/deploy.yml` baut das Projekt bei jedem Push auf `main` (und manuell per „Run workflow“), führt die Unit-Tests aus, lädt `dist/` als Pages-Artefakt hoch und veröffentlicht es über GitHub Actions. In den Repository-Einstellungen unter **Settings → Pages** ist als Quelle **GitHub Actions** gewählt. Da `vite.config.ts` `base: './'` nutzt, funktioniert der Build auch unter dem Unterpfad `/Elektro-Schema-Editor/`; die Hash-Routen (`#editor`, `#technik/ELT`, …) benötigen keine Server-Rewrites. Die Seite läuft rein im Browser, Eingaben gelten nur für die jeweilige Sitzung und werden nicht auf einem Server gespeichert.
+
 ## Ansichten
 
 | Route | Inhalt |
@@ -70,7 +78,7 @@ Danach `http://localhost:8080/` öffnen. Die Seite lädt Beispieldaten und Symbo
   - **Stückliste:** Knoten (inkl. eingebauter Komponenten wie `Z-01`) und Ports gruppiert nach Gewerk, Raum-Pfad (`spaces`), `type` bzw. `device_type`.
   - **Missing Symbols:** fehlende bzw. nicht geladene Symbol-IDs mit `en81346_class`, Norm-Referenz, Verwendungszähler und Fundstellen (Knoten/Ports) – nach Upload entsprechend aktualisiert.
   - **Qualitäts-Checks (IDS-light):** acht Prüfkategorien (doppelte Tags/BMKs, BMK-Kennbuchstabe vs. Typ/Gerätetyp, verwaiste Kanten, Pflichtattribute, Raum-/Systemkonflikte, unmarkierte Zyklen, fehlerhafte Ringe, Symbolprüfung) mit Bestanden-/Befundstatus und Einzelauflistung.
-- CSV-Exporte, SVG-/GraphML-Export und Deployment folgen in Meilenstein 4.
+- CSV-Exporte und SVG-/GraphML-Export folgen in Meilenstein 4; das Deployment auf GitHub Pages ist umgesetzt (siehe oben).
 
 ### M2.5 – Gewerke, Schnittstellen, Ringe, Ortsansicht
 
@@ -152,6 +160,7 @@ Danach `http://localhost:8080/` öffnen. Die Seite lädt Beispieldaten und Symbo
 ## Projektstruktur
 
 ```text
+.github/workflows/deploy.yml Baut, testet und veröffentlicht auf GitHub Pages
 scripts/generate-example.mjs Erzeugt project.yaml + project.json (40-Raum-Bürogebäude)
 public/symbols/              Manifest und 17 SVG-Symbole
 src/data/                    EN-81346-Tabelle, Beispieldateien (YAML + JSON)
@@ -262,5 +271,5 @@ und Undo.
   redaktionelle Verweise können später ergänzt werden.
 - Nächste Schritte: Workbench-Phase 3 (Diagramm-Einbettung mit „Verbinden“-Modus,
   Ring-/Ketten-Generatoren), M3.5 (datengetriebenes Bündel-/Kanalrouting) und M4
-  (SVG-/CSV-/GraphML-Exporte, Deployment; YAML/JSON-Import/-Export ist mit dem
-  Baustein-Minimum bereits umgesetzt).
+  (SVG-/CSV-/GraphML-Exporte; YAML/JSON-Import/-Export ist mit dem
+  Baustein-Minimum umgesetzt, das Deployment auf GitHub Pages ist live).
