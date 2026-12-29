@@ -1,12 +1,13 @@
 import { stringify as stringifyYaml } from 'yaml';
 import { getExpectedNodeClass, getExpectedPortClass } from './domain/en81346';
+import { createEmptyProject } from './domain/model-commands';
 import type { SourceFormat } from './domain/parse';
 import { serializeManifest } from './domain/reports';
 import type {
   SymbolFormat,
   SymbolManifest,
 } from './domain/symbols';
-import type { Project, System } from './domain/types';
+import type { Project, ProjectMeta, System } from './domain/types';
 import {
   analyzeProjectText,
   validateProject,
@@ -84,6 +85,14 @@ export function formatProjectSource(project: unknown, target: SourceFormat): str
     return `${JSON.stringify(project, null, 2)}\n`;
   }
   return stringifyYaml(project, { lineWidth: 0 });
+}
+
+/** Heutiges Datum als ISO-Kalendertag (lokale Zeitzone, Format JJJJ-MM-TT). */
+export function todayIsoDate(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 const HISTORY_LIMIT = 100;
@@ -314,6 +323,44 @@ export class ProjectStore {
     this.draftAnalysis = analysis;
     this.emit();
     return analysis;
+  }
+
+  /** Legt ein leeres Projekt an (ein Undo-Schritt; Quelltext wird synchronisiert). */
+  newProject(meta: Partial<ProjectMeta> = {}): ProjectAnalysis {
+    const next: ProjectMeta = {
+      project: meta.project ?? 'Neues Projekt',
+      version: meta.version ?? '0.1',
+      updated_at: meta.updated_at ?? todayIsoDate(),
+      ...(meta.description !== undefined ? { description: meta.description } : {}),
+    };
+    return this.applyModelChange('Neues Projekt anlegen', () => createEmptyProject(next));
+  }
+
+  /**
+   * Importiert einen vollständigen Projekttext (YAML/JSON). Nur ein gültiges
+   * Projekt ersetzt das Arbeitsmodell; bei Fehlern bleibt der Stand unverändert.
+   */
+  importProject(text: string, format: SourceFormat = this.sourceFormat): ProjectAnalysis {
+    const analysis = this.analyze(text, format);
+    if (!analysis.valid || !analysis.project) return analysis;
+    const nextModel = cloneProject(analysis.project);
+    if (!sameProject(nextModel, this.currentModel)) {
+      this.pushUndo('Projekt importieren', this.currentModel);
+    }
+    this.currentModel = nextModel;
+    this.modelAnalysis = analysis;
+    this.validAnalysis = analysis;
+    this.draftAnalysis = analysis;
+    this.textDraftActive = false;
+    this.sourceFormat = format;
+    this.sourceText = formatProjectSource(nextModel, format);
+    this.emit();
+    return analysis;
+  }
+
+  /** Serialisiert das aktuelle Arbeitsmodell kanonisch im Zielformat. */
+  serializeProject(format: SourceFormat = this.sourceFormat): string {
+    return formatProjectSource(this.currentModel, format);
   }
 
   private restoreSnapshot(snapshot: Project): void {

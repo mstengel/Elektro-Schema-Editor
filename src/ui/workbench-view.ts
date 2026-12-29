@@ -19,7 +19,8 @@ import {
   removeEdge,
   removeNode,
   removePort,
-  removeSpace,
+  removeSpaceCascade,
+  spaceDeletionImpact,
   suggestEdgeId,
   suggestNodeId,
   suggestPortId,
@@ -27,6 +28,7 @@ import {
   updateEdge,
   updateNode,
   updatePort,
+  updateProjectMeta,
   updateSpace,
 } from '../domain/model-commands';
 import type { SourceFormat } from '../domain/parse';
@@ -77,7 +79,7 @@ const DEBOUNCE_MS = 300;
 
 type WorkMode = 'work' | 'source';
 type NavMode = 'spaces' | 'technique';
-type SidePanel = 'node-palette' | 'new-space' | 'new-edge' | null;
+type SidePanel = 'node-palette' | 'new-space' | 'new-edge' | 'project' | null;
 
 interface SessionTemplate {
   label: string;
@@ -101,6 +103,8 @@ interface WorkbenchState {
   panel: SidePanel;
   newPortOpen: boolean;
   myTemplates: SessionTemplate[];
+  paletteSystem: System;
+  projectImportError: string | null;
 }
 
 const SPACE_KIND_LABELS: Record<SpaceKind, string> = {
@@ -193,6 +197,8 @@ export function mountWorkbenchView(
     panel: null,
     newPortOpen: false,
     myTemplates: [],
+    paletteSystem: options.system,
+    projectImportError: null,
   };
 
   let tables: Record<TableId, TableModel> | null = null;
@@ -217,11 +223,13 @@ export function mountWorkbenchView(
       </div>
       <span class="wb-toolbar-sep" aria-hidden="true"></span>
       <button type="button" class="btn btn-small btn-primary" id="wb-add-node" data-action="open-palette">+ Gerät</button>
-      <button type="button" class="btn btn-small" id="wb-add-space" data-action="open-new-space">+ Raum</button>
+      <button type="button" class="btn btn-small" id="wb-add-space" data-action="open-new-space">+ Ort</button>
       <button type="button" class="btn btn-small" id="wb-add-edge" data-action="open-new-edge">+ Kabel</button>
       <span class="wb-toolbar-sep" aria-hidden="true"></span>
       <button type="button" class="btn btn-small" id="wb-undo" data-action="undo" disabled title="Rückgängig">↶</button>
       <button type="button" class="btn btn-small" id="wb-redo" data-action="redo" disabled title="Wiederholen">↷</button>
+      <span class="wb-toolbar-sep" aria-hidden="true"></span>
+      <button type="button" class="btn btn-small" id="wb-open-project" data-action="open-project" title="Projektangaben, neues Projekt, Import und Export">Projekt</button>
       <span class="wb-toolbar-status" id="wb-toolbar-status" aria-live="polite"></span>
       <span class="wb-toast" id="wb-toast" role="status" aria-live="polite"></span>
     </div>
@@ -514,7 +522,7 @@ export function mountWorkbenchView(
     };
 
     const html = roots.map((rootNode) => renderNode(rootNode)).join('');
-    return html || `<p class="wb-empty">${searchActive ? `Keine Orte für „${escapeHtml(state.navQuery)}“.` : 'Noch keine Räume vorhanden. Lege mit „+ Raum“ ein Gebäude an.'}</p>`;
+    return html || `<p class="wb-empty">${searchActive ? `Keine Orte für „${escapeHtml(state.navQuery)}“.` : 'Noch keine Orte vorhanden. Lege mit „+ Ort“ ein Gebäude an.'}</p>`;
   }
 
   function techniqueTreeHtml(project: Project, counts: Map<string, number>): string {
@@ -648,7 +656,8 @@ export function mountWorkbenchView(
       })
       .join('')}</tr>`;
     if (rows.length === 0) {
-      tableBody.innerHTML = `<tr><td class="m3-empty-cell" colspan="${model.columns.length}">Keine Zeilen für „${escapeHtml(state.tableQuery)}“.</td></tr>`;
+      const emptyText = total === 0 ? 'Noch keine Einträge.' : `Keine Zeilen für „${escapeHtml(state.tableQuery)}“.`;
+      tableBody.innerHTML = `<tr><td class="m3-empty-cell" colspan="${model.columns.length}">${emptyText}</td></tr>`;
       return;
     }
     tableBody.innerHTML = rows
@@ -1042,12 +1051,59 @@ export function mountWorkbenchView(
       .join('')}`;
   }
 
+  function defaultParentSpaceId(project: Project, kind: SpaceKind, excludeId?: string): string | undefined {
+    if (kind === 'building') return undefined;
+    const parentKind: SpaceKind = kind === 'floor' ? 'building' : 'floor';
+    return project.spaces
+      .filter((space) => space.kind === parentKind && space.id !== excludeId)
+      .sort((a, b) => a.id.localeCompare(b.id))[0]?.id;
+  }
+
+  function suggestedNewSpaceContext(
+    project: Project,
+    selection: SelectionTarget | null,
+  ): { kind: SpaceKind; parentId: string | undefined } {
+    if (selection?.kind === 'space') {
+      const selected = project.spaces.find((space) => space.id === selection.id);
+      if (selected?.kind === 'building') return { kind: 'floor', parentId: selected.id };
+      if (selected?.kind === 'floor') return { kind: 'room', parentId: selected.id };
+      if (selected?.kind === 'room') {
+        const parentId = project.spaces.some((space) => space.id === selected.parent_id && space.kind === 'floor')
+          ? selected.parent_id
+          : defaultParentSpaceId(project, 'room');
+        return { kind: 'room', parentId };
+      }
+    }
+    if (selection?.kind === 'node') {
+      const node = project.nodes.find((entry) => entry.id === selection.id);
+      const room = node ? project.spaces.find((space) => space.id === node.location_id) : undefined;
+      if (room) {
+        const parentId = project.spaces.some((space) => space.id === room.parent_id && space.kind === 'floor')
+          ? room.parent_id
+          : defaultParentSpaceId(project, 'room');
+        return { kind: 'room', parentId };
+      }
+    }
+    const hasBuilding = project.spaces.some((space) => space.kind === 'building');
+    if (!hasBuilding) return { kind: 'building', parentId: undefined };
+    const hasFloor = project.spaces.some((space) => space.kind === 'floor');
+    if (!hasFloor) return { kind: 'floor', parentId: defaultParentSpaceId(project, 'floor') };
+    return { kind: 'room', parentId: defaultParentSpaceId(project, 'room') };
+  }
+
   function spaceFormHtml(project: Project, space: Space | null, presetKind?: SpaceKind, presetParent?: string): string {
     const kind: SpaceKind = space?.kind ?? presetKind ?? 'room';
     const parentId = space?.parent_id ?? (presetParent && presetKind === kind ? presetParent : undefined);
     const suggestedId = space?.id ?? suggestSpaceId(project, kind);
     const devices = space ? project.nodes.filter((node) => node.location_id === space.id) : [];
     const children = space ? project.spaces.filter((candidate) => candidate.parent_id === space.id) : [];
+    const impact = space ? spaceDeletionImpact(project, space.id) : null;
+    const hasCascade = Boolean(
+      impact && (impact.spaceIds.length > 1 || impact.nodeIds.length > 0 || impact.edgeIds.length > 0),
+    );
+    const cascadeText = impact
+      ? `${impact.spaceIds.length} ${impact.spaceIds.length === 1 ? 'Ort' : 'Orte'}, ${impact.nodeIds.length} ${impact.nodeIds.length === 1 ? 'Gerät' : 'Geräte'}, ${impact.edgeIds.length} Kabel`
+      : '';
     return `<div class="wb-inspector-head">
         <div><span class="wb-eyebrow">${space ? SPACE_KIND_LABELS[space.kind] : 'Neuer Ort'}</span><h2>${escapeHtml(space ? space.id : 'Ort anlegen')}</h2></div>
         ${space ? `<span class="wb-kind-tag wb-kind-${space.kind}">${escapeHtml(SPACE_KIND_LABELS[space.kind])}</span>` : ''}
@@ -1075,7 +1131,7 @@ export function mountWorkbenchView(
         }
         <div class="wb-form-actions wb-form-actions--sticky">
           <button type="submit" class="btn btn-primary" id="wb-space-save">${space ? 'Änderungen speichern' : 'Ort anlegen'}</button>
-          ${space ? `<button type="button" class="btn" data-action="remember-space-parent" data-id="${escapeAttribute(space.id)}">Kind anlegen</button><button type="button" class="btn btn-danger" data-action="delete-space">Ort löschen</button>` : '<button type="button" class="btn" data-action="close-panel">Abbrechen</button>'}
+          ${space ? `<button type="button" class="btn" data-action="remember-space-parent" data-id="${escapeAttribute(space.id)}">Kind anlegen</button><button type="button" class="btn btn-danger" data-action="delete-space"${hasCascade ? ` title="Löscht ${escapeAttribute(cascadeText)} mit – per Undo widerrufbar"` : ''}>Ort löschen${hasCascade ? ` (${escapeHtml(cascadeText)})` : ''}</button>` : '<button type="button" class="btn" data-action="close-panel">Abbrechen</button>'}
         </div>
       </form>`;
   }
@@ -1084,16 +1140,21 @@ export function mountWorkbenchView(
   // Inspector: Palette & Vorlagen
 
   function paletteHtml(project: Project): string {
+    const paletteSystem = (SYSTEMS as readonly string[]).includes(state.paletteSystem) ? state.paletteSystem : 'ELT';
+    state.paletteSystem = paletteSystem;
     const selSpaceId = state.selection?.kind === 'space' ? state.selection.id : null;
     const selNodeId = state.selection?.kind === 'node' ? state.selection.id : null;
     const selSpace = selSpaceId ? project.spaces.find((space) => space.id === selSpaceId) : undefined;
     const selNode = selNodeId ? project.nodes.find((node) => node.id === selNodeId) : undefined;
-    const defaultRoom = selSpace?.kind === 'room' ? selSpace.id : selNode?.location_id ?? project.spaces.find((space) => space.kind === 'room')?.id ?? '';
-    const defaultParent = selNode?.id ?? '';
-    const suggestions = deriveDeviceSuggestions(project);
-    const contextRoom = defaultRoom;
+    const firstRoom = project.spaces.find((space) => space.kind === 'room')?.id ?? '';
+    const contextRoom = selSpace?.kind === 'room' ? selSpace.id : selNode?.location_id ?? firstRoom;
     const rooms = roomOptions(project, contextRoom);
-    const parentOptions = nodeSelectHtml(project, defaultParent, { includeEmpty: '— keiner (Wurzel im Gewerk) —' });
+    const defaultParent = selNode && selNode.system === paletteSystem ? selNode.id : undefined;
+    const suggestions = deriveDeviceSuggestions(project);
+    const parentOptions = nodeSelectHtml(project, defaultParent, {
+      system: paletteSystem,
+      includeEmpty: '— keiner (Wurzel im Gewerk) —',
+    });
 
     const suggestionButtons = suggestions
       .map((suggestion) => {
@@ -1133,8 +1194,10 @@ export function mountWorkbenchView(
         <p class="wb-field-hint">Kontext wählen – Vorlage oder Typ anklicken. ID, Symbol und Raum werden vorbelegt; alles bleibt im Inspector änderbar.</p>
         <div class="wb-grid-2">
           <label class="wb-field"><span>Raum <em>Referenz</em></span><select id="wb-palette-room" data-field="location_id">${rooms}</select></label>
-          <label class="wb-field"><span>Elternteil (optional) <em>gleiches Gewerk</em></span><select id="wb-palette-parent">${parentOptions}</select></label>
+          <label class="wb-field"><span>Gewerk <em>für „Nach Typ“ &amp; Elternteil</em></span><select id="wb-palette-system">${optionsHtml(SYSTEMS, paletteSystem)}</select></label>
         </div>
+        ${rooms ? '' : '<p class="wb-empty-inline">Noch kein Raum vorhanden. Lege zuerst mit „+ Ort“ ein Gebäude, ein Geschoss und einen Raum an.</p>'}
+        <label class="wb-field"><span>Elternteil (optional) <em>nur gleiches Gewerk</em></span><select id="wb-palette-parent">${parentOptions}</select></label>
         <div class="wb-sublist-head"><strong>Wie im Projekt</strong><span class="wb-field-hint">aus vorhandenen Geräten abgeleitet</span></div>
         <div class="wb-palette-list">${suggestionButtons || '<p class="wb-empty-inline">Noch keine Geräte im Projekt – wähle unten einen Typ.</p>'}</div>
         <div class="wb-sublist-head"><strong>Meine Vorlagen</strong><span class="wb-field-hint">nur für diese Sitzung</span></div>
@@ -1158,6 +1221,141 @@ export function mountWorkbenchView(
   }
 
   // ---------------------------------------------------------------------------
+  // Inspector: Projekt (Metadaten, Neu, Import/Export)
+
+  function projectFileBase(name: string): string {
+    const slug = name
+      .trim()
+      .toLowerCase()
+      .replace(/ä/g, 'ae')
+      .replace(/ö/g, 'oe')
+      .replace(/ü/g, 'ue')
+      .replace(/ß/g, 'ss')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return slug || 'projekt';
+  }
+
+  function exportProjectFile(format: SourceFormat): void {
+    const draft = store.modelDraft;
+    if (!draft.valid) {
+      const firstError = draft.issues.find((issue) => issue.severity === 'error');
+      toast(
+        'error',
+        `Export nicht möglich: zuerst die Modellfehler beheben (${firstError ? firstError.message : 'Validierung fehlgeschlagen'}).`,
+      );
+      return;
+    }
+    const extension = format === 'json' ? 'json' : 'yaml';
+    const mime = format === 'json' ? 'application/json;charset=utf-8' : 'application/yaml;charset=utf-8';
+    const blob = new Blob([store.serializeProject(format)], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${projectFileBase(store.model.meta.project)}.${extension}`;
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('ok', `Projekt als ${extension.toUpperCase()} exportiert.`);
+  }
+
+  function inferImportFormat(fileName: string, text: string): SourceFormat {
+    const lower = fileName.toLowerCase();
+    if (lower.endsWith('.json')) return 'json';
+    if (lower.endsWith('.yaml') || lower.endsWith('.yml')) return 'yaml';
+    return text.trimStart().startsWith('{') ? 'json' : 'yaml';
+  }
+
+  async function importProjectFile(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (disposed) return;
+      const format = inferImportFormat(file.name, text);
+      const analysis = store.importProject(text, format);
+      if (!analysis.valid) {
+        const errors = analysis.issues
+          .filter((issue) => issue.severity === 'error')
+          .slice(0, 5)
+          .map((issue) => `${issue.code}: ${issue.message}`);
+        state.projectImportError = `Import von „${file.name}“ abgelehnt – das Arbeitsmodell bleibt unverändert.${
+          errors.length > 0 ? `\n${errors.join('\n')}` : ''
+        }`;
+        paintInspector(true);
+        toast('error', `Import abgelehnt: ${errors[0] ?? 'ungültige Projektdatei'}`);
+        return;
+      }
+      state.projectImportError = null;
+      state.selection = null;
+      state.panel = 'project';
+      state.newPortOpen = false;
+      state.navMode = 'spaces';
+      state.navQuery = '';
+      if (navSearch) navSearch.value = '';
+      state.tableQuery = '';
+      if (tableFilter) tableFilter.value = '';
+      paintAfterSelectionChange();
+      toast('ok', `Projekt „${store.model.meta.project}“ importiert.`);
+    } catch (error) {
+      if (disposed) return;
+      state.projectImportError = `Datei konnte nicht gelesen werden: ${commandError(error)}`;
+      paintInspector(true);
+      toast('error', state.projectImportError);
+    }
+  }
+
+  function projectPanelHtml(project: Project): string {
+    const meta = project.meta;
+    const issues = store.modelDraft.issues;
+    const errorCount = issues.filter((issue) => issue.severity === 'error').length;
+    const errorSummary =
+      errorCount === 0
+        ? '✓ Das Arbeitsmodell ist gültig und kann exportiert werden.'
+        : `✕ ${errorCount} ${errorCount === 1 ? 'Fehler' : 'Fehler'} im Arbeitsmodell – Export erst nach dem Beheben der Befunde möglich.`;
+    const importError = state.projectImportError
+      ? `<div class="wb-project-error" id="wb-project-import-error" role="alert">${escapeHtml(state.projectImportError)}</div>`
+      : '';
+    return `<div class="wb-inspector-head">
+        <div><span class="wb-eyebrow">Projekt</span><h2>${escapeHtml(meta.project)}</h2></div>
+        <button type="button" class="btn btn-small" data-action="close-panel" aria-label="Projektpanel schließen">✕</button>
+      </div>
+      <div class="wb-project-panel">
+        <p class="wb-field-hint">${escapeHtml(errorSummary)}</p>
+        <form class="wb-form" data-form="project">
+          ${sectionHtml(
+            'Projektangaben',
+            `<label class="wb-field"><span>Projektname <em>Pflichtfeld</em></span><input type="text" name="project" value="${escapeAttribute(meta.project)}" autocomplete="off" required /><span class="wb-field-hint">Erscheint in der Kopfzeile und als Dateiname beim Export.</span></label>
+             <div class="wb-grid-2">
+               <label class="wb-field"><span>Version <em>Pflichtfeld</em></span><input type="text" name="version" value="${escapeAttribute(meta.version)}" autocomplete="off" required /></label>
+               <label class="wb-field"><span>Stand <em>Datum</em></span><input type="date" name="updated_at" value="${escapeAttribute(meta.updated_at)}" required /></label>
+             </div>
+             <label class="wb-field"><span>Beschreibung <em>Freitext, optional</em></span><textarea name="description" rows="3">${escapeHtml(meta.description ?? '')}</textarea></label>`,
+          )}
+          <div class="wb-form-actions">
+            <button type="submit" class="btn btn-primary" id="wb-project-save">Projektangaben speichern</button>
+          </div>
+        </form>
+        ${sectionHtml(
+          'Projektdatei',
+          `<p class="wb-field-hint">Das aktuelle Arbeitsmodell als kanonische YAML- oder JSON-Datei sichern oder eine bestehende Projektdatei laden. Import und neues Projekt sind per Undo widerrufbar.</p>
+           ${importError}
+           <div class="wb-project-actions">
+             <button type="button" class="btn" data-action="new-project" id="wb-project-new">Neues leeres Projekt</button>
+             <button type="button" class="btn" data-action="import-project" id="wb-project-import">Projekt importieren …</button>
+             <input type="file" id="wb-project-file" accept=".yaml,.yml,.json,application/json,application/yaml,text/yaml,text/x-yaml" hidden />
+             <button type="button" class="btn" data-action="export-project" data-format="yaml" id="wb-project-export-yaml">Als YAML exportieren</button>
+             <button type="button" class="btn" data-action="export-project" data-format="json" id="wb-project-export-json">Als JSON exportieren</button>
+           </div>`,
+        )}
+      </div>`;
+  }
+
+  // ---------------------------------------------------------------------------
   // Inspector-Rendering
 
   function paintInspector(force = false): void {
@@ -1172,12 +1370,17 @@ export function mountWorkbenchView(
     renderedPanel = state.panel;
     renderedNewPort = state.newPortOpen;
 
+    if (state.panel === 'project') {
+      inspectorBody.innerHTML = projectPanelHtml(project);
+      return;
+    }
     if (state.panel === 'node-palette') {
       inspectorBody.innerHTML = paletteHtml(project);
       return;
     }
     if (state.panel === 'new-space') {
-      inspectorBody.innerHTML = spaceFormHtml(project, null);
+      const context = suggestedNewSpaceContext(project, state.selection);
+      inspectorBody.innerHTML = spaceFormHtml(project, null, context.kind, context.parentId);
       return;
     }
     if (state.panel === 'new-edge') {
@@ -1187,13 +1390,32 @@ export function mountWorkbenchView(
     }
     const sel = state.selection;
     if (!sel) {
+      const emptyProject = project.spaces.length === 0 && project.nodes.length === 0;
+      if (emptyProject) {
+        inspectorBody.innerHTML = `<div class="wb-inspector-empty">
+          <span class="wb-eyebrow">Inspector</span>
+          <h2>Projekt aufbauen</h2>
+          <p>Das Projekt ist noch leer. Lege zuerst ein <strong>Gebäude</strong> an – danach führen <strong>+ Ort</strong> und „Kind anlegen“ über Geschosse und Räume zu den ersten Geräten.</p>
+          <div class="wb-empty-actions">
+            <button type="button" class="btn btn-primary" data-action="open-new-space">+ Gebäude anlegen</button>
+            <button type="button" class="btn" data-action="open-project">Projektangaben &amp; Import/Export</button>
+          </div>
+          <ul class="wb-tips">
+            <li><strong>Orte:</strong> Gebäude → Geschoss → Raum, danach Geräte im Raum.</li>
+            <li><strong>Gewerke:</strong> In der Geräte-Palette wählst du das Gewerk und passende Elternteile.</li>
+            <li><strong>Sichern:</strong> Projektdateien (YAML/JSON) liegen unter „Projekt“.</li>
+          </ul>
+        </div>`;
+        return;
+      }
       inspectorBody.innerHTML = `<div class="wb-inspector-empty">
         <span class="wb-eyebrow">Inspector</span>
         <h2>Objekt auswählen</h2>
-        <p>Wähle links im Orts- oder Technikbaum, in der Tabelle oder im Diagramm ein Objekt aus – oder lege mit <strong>+ Gerät</strong>, <strong>+ Raum</strong> oder <strong>+ Kabel</strong> etwas Neues an.</p>
+        <p>Wähle links im Orts- oder Technikbaum, in der Tabelle oder im Diagramm ein Objekt aus – oder lege mit <strong>+ Gerät</strong>, <strong>+ Ort</strong> oder <strong>+ Kabel</strong> etwas Neues an.</p>
         <div class="wb-empty-actions">
           <button type="button" class="btn btn-primary" data-action="open-palette">+ Gerät anlegen</button>
-          <button type="button" class="btn" data-action="open-new-space">+ Raum anlegen</button>
+          <button type="button" class="btn" data-action="open-new-space">+ Ort anlegen</button>
+          <button type="button" class="btn" data-action="open-project">Projekt &amp; Import/Export</button>
         </div>
         <ul class="wb-tips">
           <li><strong>Bezeichner</strong> (ID, Schlüssel-Symbol) strukturieren das Modell.</li>
@@ -1406,6 +1628,12 @@ export function mountWorkbenchView(
     paintDraftBanner();
   }
 
+  function paintSourceFormatButtons(): void {
+    root.querySelectorAll<HTMLButtonElement>('[data-source-format]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.sourceFormat === currentFormat);
+    });
+  }
+
   function syncFromStore(): void {
     if (disposed) return;
     validateSelection(store.model);
@@ -1416,9 +1644,7 @@ export function mountWorkbenchView(
       if (editorView.state.doc.toString() !== store.text) replaceDoc(store.text);
       if (formatChanged) updateEditorLanguage();
     }
-    root.querySelectorAll<HTMLButtonElement>('[data-source-format]').forEach((button) => {
-      button.classList.toggle('is-active', button.dataset.sourceFormat === currentFormat);
-    });
+    paintSourceFormatButtons();
     const restoreBtn = $<HTMLButtonElement>('#btn-editor-restore');
     if (restoreBtn) restoreBtn.disabled = !store.canRestoreOriginal;
     const project = store.model;
@@ -1584,6 +1810,21 @@ export function mountWorkbenchView(
     }
   }
 
+  function applyProjectForm(form: HTMLFormElement): void {
+    const projectName = fieldValue(form, 'project');
+    const version = fieldValue(form, 'version');
+    const updatedAt = fieldValue(form, 'updated_at');
+    const description = fieldValue(form, 'description');
+    runChange('Projektangaben speichern', (current) =>
+      updateProjectMeta(current, {
+        project: projectName,
+        version,
+        updated_at: updatedAt,
+        description,
+      }),
+    );
+  }
+
   function applyPortForm(form: HTMLFormElement, project: Project): void {
     const nodeId = form.dataset.nodeId ?? '';
     const oldPortId = form.dataset.portId ?? '';
@@ -1660,21 +1901,51 @@ export function mountWorkbenchView(
     else if (kind === 'edge') applyEdgeForm(form, project);
     else if (kind === 'space') applySpaceForm(form, project);
     else if (kind === 'port') applyPortForm(form, project);
+    else if (kind === 'project') applyProjectForm(form);
   });
 
   // ---------------------------------------------------------------------------
   // Inspector-Ereignisse: Klicks
 
+  function openPalettePanel(): void {
+    const selection = state.selection;
+    if (selection?.kind === 'node') {
+      const selected = store.model.nodes.find((node) => node.id === selection.id);
+      if (selected) state.paletteSystem = selected.system;
+    }
+    state.panel = 'node-palette';
+    state.newPortOpen = false;
+    state.projectImportError = null;
+    paintInspector(true);
+  }
+
+  function alignPaletteToSystem(system: System): void {
+    state.paletteSystem = (SYSTEMS as readonly string[]).includes(system) ? system : 'ELT';
+    const systemEl = $<HTMLSelectElement>('#wb-palette-system');
+    if (systemEl) systemEl.value = state.paletteSystem;
+    const parentEl = $<HTMLSelectElement>('#wb-palette-parent');
+    if (!parentEl) return;
+    const project = store.model;
+    const current = project.nodes.find((node) => node.id === parentEl.value);
+    const keep = current && current.system === state.paletteSystem ? current.id : undefined;
+    parentEl.innerHTML = nodeSelectHtml(project, keep, {
+      system: state.paletteSystem,
+      includeEmpty: '— keiner (Wurzel im Gewerk) —',
+    });
+  }
+
   function pickDevice(type: NodeType, system: System, symbol: string | undefined, name: string | undefined): void {
     const project = store.model;
+    alignPaletteToSystem(system);
     const roomEl = $<HTMLSelectElement>('#wb-palette-room');
     const parentEl = $<HTMLSelectElement>('#wb-palette-parent');
     const locationId = roomEl?.value ?? '';
     if (!locationId) {
-      toast('error', 'Bitte zuerst einen Raum für das neue Gerät wählen (ggf. unter „+ Raum“ anlegen).');
+      toast('error', 'Bitte zuerst einen Raum für das neue Gerät wählen (ggf. unter „+ Ort“ anlegen).');
       return;
     }
-    const parentId = parentEl?.value || undefined;
+    const candidateParent = project.nodes.find((node) => node.id === parentEl?.value);
+    const parentId = candidateParent && candidateParent.system === system ? candidateParent.id : undefined;
     const id = suggestNodeId(project, type);
     const ok = runChange('Gerät anlegen', (current) =>
       addNode(current, {
@@ -1709,18 +1980,49 @@ export function mountWorkbenchView(
 
     if (action === 'close-panel') {
       state.panel = null;
+      state.projectImportError = null;
       paintInspector(true);
       return;
     }
     if (action === 'open-palette') {
-      state.panel = 'node-palette';
+      openPalettePanel();
+      return;
+    }
+    if (action === 'open-project') {
+      state.panel = 'project';
       state.newPortOpen = false;
+      state.projectImportError = null;
       paintInspector(true);
+      return;
+    }
+    if (action === 'new-project') {
+      store.newProject();
+      state.projectImportError = null;
+      state.selection = null;
+      state.panel = null;
+      state.newPortOpen = false;
+      state.navMode = 'spaces';
+      state.navQuery = '';
+      if (navSearch) navSearch.value = '';
+      state.tableQuery = '';
+      if (tableFilter) tableFilter.value = '';
+      paintAfterSelectionChange();
+      toast('ok', 'Neues leeres Projekt angelegt – per Undo widerrufbar.');
+      return;
+    }
+    if (action === 'import-project') {
+      $<HTMLInputElement>('#wb-project-file')?.click();
+      return;
+    }
+    if (action === 'export-project') {
+      const format: SourceFormat = target.dataset.format === 'json' ? 'json' : 'yaml';
+      exportProjectFile(format);
       return;
     }
     if (action === 'open-new-space') {
       state.panel = 'new-space';
       state.newPortOpen = false;
+      state.projectImportError = null;
       paintInspector(true);
       return;
     }
@@ -1807,7 +2109,9 @@ export function mountWorkbenchView(
       return;
     }
     if (action === 'delete-space' && sel?.kind === 'space') {
-      if (runChange(`Ort ${sel.id} löschen`, (current) => removeSpace(current, sel.id))) {
+      const space = project.spaces.find((entry) => entry.id === sel.id);
+      if (!space) return;
+      if (runChange(`Ort ${space.id} löschen`, (current) => removeSpaceCascade(current, space.id))) {
         state.selection = null;
         renderAll();
       }
@@ -1887,10 +2191,10 @@ export function mountWorkbenchView(
     }
     if (action === 'pick-type') {
       const type = target.dataset.type as NodeType;
-      const parentId = $<HTMLSelectElement>('#wb-palette-parent')?.value || undefined;
-      const parent = project.nodes.find((node) => node.id === parentId);
-      const system: System = parent?.system ?? 'ELT';
-      const symbol = mostCommonSymbolForType(project, type) ?? deriveDeviceSuggestions(project).find((s) => s.type === type && s.system === system)?.symbol;
+      const system: System = (SYSTEMS as readonly string[]).includes(state.paletteSystem) ? state.paletteSystem : 'ELT';
+      const symbol =
+        deriveDeviceSuggestions(project).find((entry) => entry.type === type && entry.system === system)?.symbol ??
+        mostCommonSymbolForType(project, type);
       pickDevice(type, system, symbol, undefined);
       return;
     }
@@ -1898,6 +2202,7 @@ export function mountWorkbenchView(
       const index = Number(target.dataset.index);
       const template = state.myTemplates[index];
       if (!template) return;
+      alignPaletteToSystem(template.system);
       const roomEl = $<HTMLSelectElement>('#wb-palette-room');
       const parentEl = $<HTMLSelectElement>('#wb-palette-parent');
       const locationId = roomEl?.value ?? '';
@@ -1905,6 +2210,8 @@ export function mountWorkbenchView(
         toast('error', 'Bitte zuerst einen Raum wählen.');
         return;
       }
+      const candidateParent = project.nodes.find((node) => node.id === parentEl?.value);
+      const parentId = candidateParent && candidateParent.system === template.system ? candidateParent.id : undefined;
       const id = suggestNodeId(project, template.type);
       const ok = runChange('Gerät aus Vorlage anlegen', (current) =>
         addNode(current, {
@@ -1912,7 +2219,7 @@ export function mountWorkbenchView(
           type: template.type,
           system: template.system,
           location_id: locationId,
-          parent_id: parentEl?.value || undefined,
+          parent_id: parentId,
           symbol: template.symbol,
           power_w: template.power_w,
           attrs: template.attrs ? structuredClone(template.attrs) : undefined,
@@ -1961,7 +2268,15 @@ export function mountWorkbenchView(
   inspectorBody?.addEventListener('change', (event) => {
     if (!inspectorBody) return;
     const target = event.target;
+    if (target instanceof HTMLInputElement && target.id === 'wb-project-file') {
+      void importProjectFile(target);
+      return;
+    }
     if (!(target instanceof HTMLSelectElement)) return;
+    if (target.id === 'wb-palette-system') {
+      alignPaletteToSystem(target.value as System);
+      return;
+    }
     if (target.name === 'type' || target.name === 'system') {
       if (target.closest('form[data-form="node"]')) refreshSymbolPreview(target);
       return;
@@ -1971,12 +2286,9 @@ export function mountWorkbenchView(
       const parentSelect = inspectorBody.querySelector<HTMLSelectElement>('#wb-space-parent');
       if (!parentSelect) return;
       const excludeId = form?.dataset.spaceId || undefined;
-      parentSelect.innerHTML = spaceOptionsForParent(
-        store.model,
-        target.value as SpaceKind,
-        undefined,
-        excludeId,
-      );
+      const kind = target.value as SpaceKind;
+      const parentId = defaultParentSpaceId(store.model, kind, excludeId);
+      parentSelect.innerHTML = spaceOptionsForParent(store.model, kind, parentId, excludeId);
       return;
     }
     if (target.name !== 'from' && target.name !== 'to') return;
@@ -2094,18 +2406,24 @@ export function mountWorkbenchView(
     }
     const action = target.dataset.action;
     if (action === 'open-palette') {
-      state.panel = 'node-palette';
-      state.newPortOpen = false;
       if (state.mode !== 'work') setMode('work');
-      paintInspector(true);
+      openPalettePanel();
     } else if (action === 'open-new-space') {
       state.panel = 'new-space';
       state.newPortOpen = false;
+      state.projectImportError = null;
       if (state.mode !== 'work') setMode('work');
       paintInspector(true);
     } else if (action === 'open-new-edge') {
       state.panel = 'new-edge';
       state.newPortOpen = false;
+      state.projectImportError = null;
+      if (state.mode !== 'work') setMode('work');
+      paintInspector(true);
+    } else if (action === 'open-project') {
+      state.panel = 'project';
+      state.newPortOpen = false;
+      state.projectImportError = null;
       if (state.mode !== 'work') setMode('work');
       paintInspector(true);
     } else if (action === 'undo') {
@@ -2178,6 +2496,7 @@ export function mountWorkbenchView(
         currentFormat = store.format;
         if (editorView.state.doc.toString() !== store.text) replaceDoc(store.text);
         updateEditorLanguage();
+        paintSourceFormatButtons();
       }
     }
     state.mode = next;

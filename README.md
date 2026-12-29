@@ -2,7 +2,7 @@
 
 Browserbasiertes Text-to-Diagram- und Auswertungswerkzeug für attributierte Gebäudestrukturen (Elektro, GMA, Gebäudeautomation, Brandschutz/Sicherheit).
 
-Aktueller Stand: **Meilenstein 3 + Bearbeitungs-Workbench (Phase 1+2)** (Schema v2). Aufbauend auf Meilenstein 2.5 (getrennte Raum- und Technikhierarchie, eigene Ansicht je Gewerk, deterministisches Flächenlayout `Fläche 2D` mit eigenständigen Karten und unsichtbaren Bereichen als Standard sowie klassischer ELK-Fallback, Schnittstellen-Badges mit optionalem Overlay, Ringe als Ringkette, kollisionsfreie Kantenbeschriftung mit Tag-Pill-Fallback, Ortsansicht Gebäude → Geschoss → Raum mit optionalen Kabeln) ergänzt M3 einen YAML/JSON-Editor mit Live-Update, den **Symbole-Tab** mit Statusübersicht, Gewerkevorschau, lokalem SVG/PNG-Upload und Manifest-Export sowie den **Reports-Tab** mit Kabelliste, Leistungsbilanz, Stückliste, Missing-Symbols-Report und IDS-light-Qualitätschecks. Unter `#editor` liegt seit der **Workbench (Phase 1+2)** eine modellzentrierte Arbeitsfläche aus Orts-/Technikbaum, Tabellen, Inspector-Formularen, Geräte-Palette und Befunde-Panel; der kanonische CodeMirror-Editor bleibt als Reiter **„Quelltext“** für Experten erhalten. Die Beispieldaten bilden ein **Bürogebäude mit 40 Räumen auf zwei Geschossen** ab (215 Geräte, 214 Kanten, 26 Ports) – inklusive ELT-Feldszenario mit Abzweigdose, vier 3er-Steckdosen und zwei Leuchtenzweigen. Das M1-Dashboard bleibt unter „Daten & Prüfung“ erreichbar.
+Aktueller Stand: **Meilenstein 3 + Bearbeitungs-Workbench (Phase 1+2)** (Schema v2). Aufbauend auf Meilenstein 2.5 (getrennte Raum- und Technikhierarchie, eigene Ansicht je Gewerk, deterministisches Flächenlayout `Fläche 2D` mit eigenständigen Karten und unsichtbaren Bereichen als Standard sowie klassischer ELK-Fallback, Schnittstellen-Badges mit optionalem Overlay, Ringe als Ringkette, kollisionsfreie Kantenbeschriftung mit Tag-Pill-Fallback, Ortsansicht Gebäude → Geschoss → Raum mit optionalen Kabeln) ergänzt M3 einen YAML/JSON-Editor mit Live-Update, den **Symbole-Tab** mit Statusübersicht, Gewerkevorschau, lokalem SVG/PNG-Upload und Manifest-Export sowie den **Reports-Tab** mit Kabelliste, Leistungsbilanz, Stückliste, Missing-Symbols-Report und IDS-light-Qualitätschecks. Unter `#editor` liegt seit der **Workbench (Phase 1+2)** eine modellzentrierte Arbeitsfläche aus Orts-/Technikbaum, Tabellen, Inspector-Formularen, Geräte-Palette und Befunde-Panel; der kanonische CodeMirror-Editor bleibt als Reiter **„Quelltext“** für Experten erhalten. Das **Baustein-Minimum** ergänzt ein leeres Projekt, Projekt-Import/-Export (YAML/JSON), kaskadierendes Löschen von Orten, Projekt-Metadaten im Inspector und die Gewerksauswahl in der Palette, sodass ein Gebäude von vorn aufgebaut, gesichert und wieder geladen werden kann. Die Beispieldaten bilden ein **Bürogebäude mit 40 Räumen auf zwei Geschossen** ab (215 Geräte, 214 Kanten, 26 Ports) – inklusive ELT-Feldszenario mit Abzweigdose, vier 3er-Steckdosen und zwei Leuchtenzweigen. Das M1-Dashboard bleibt unter „Daten & Prüfung“ erreichbar.
 
 ## Voraussetzungen
 
@@ -51,8 +51,10 @@ Danach `http://localhost:8080/` öffnen. Die Seite lädt Beispieldaten und Symbo
 - **Arbeitsmodell & Historie:** Der `ProjectStore` führt ein kanonisches **Arbeitsmodell** (`currentModel`) und das letzte gültige Projekt (`validAnalysis`). Modelländerungen laufen als benannte Commands (`src/domain/model-commands.ts`) mit Invarianten (eindeutige IDs, Raum-/Gewerksbezug, keine Zyklen, gültige Ports/Kabel). Jede Transaktion validiert anschließend und schreibt den Quelltext im aktuellen Format (YAML/JSON) neu. **Undo/Redo** (Stack bis 100 Schritte) umfasst Modell-Commands und gültige Quelltext-Änderungen; `⌘/Ctrl+Z` bzw. `⇧⌘/Ctrl+Z` wirken außerhalb von Eingabefeldern. Fehlgeschlagene Commands melden ihren Grund per Toast und lassen Modell, Quelltext und Historie unverändert.
 - **Navigator:** Umschalter **Orte** (Gebäude → Geschoss → Raum aus `buildSpaceTree`) / **Technik** (Betriebsmittelbäume je Gewerk aus `buildNodeTree`), Suche über ID, Name, Typ, Tag, Symbol, Zuklapp-Pfeile, Gerätezähler je Raum und Befund-Badges. Raumauswahl zeigt die Geräte direkt im Raum.
 - **Tabellen:** Register **Knoten / Kanten / Ports / Spaces** mit Live-Zählern, Volltextfilter (UND-Verknüpfung), sortierbaren Spalten (numerisch, stabil, `null` ans Ende) und Zeilen-Auswahl, die den Inspector öffnet. Tastaturbedienung: `Enter`/`Leertaste` auf einer Zeile.
-- **Inspector-Formulare:** Felder sind nach Rolle gekennzeichnet (*Bezeichner*, *Referenz*, *Katalog/Enum*, *Freitext*); Katalogwerte kommen aus Schema und Symbol-Manifest, Referenzen aus Auswahlfeldern. **Gerät** (ID inkl. Umbenennen mit Referenz-Nachführung, Name mit Projekt-Vorschlägen, Typ, Gewerk, Symbol mit Live-Vorschau/EN-81346-Hinweis, Tag mit abgeleitetem BMK, BMK-Overrides, Raum, technischer Elternteil, Leistung, Ports inkl. Anlegen, Zu-/Abgänge mit „+ Kabel zu …“, Attributzeilen, Duplizieren, „Als Vorlage merken“, Löschen mit Kaskadenhinweis), **Kabel** (ID-Vorschlag, Kabeltyp-Combobox aus Projektwerten + Freitext, Länge, Reserve, Rolle mit automatischer `supply`-Vorbelegung bei Gewerkswechsel, Ring-ID, Von/Nach, Ports, Löschen), **Ort** (Art, Code, Name, Elternteil, Inhaltslisten, „+ Gerät hier“, „Kind anlegen“, Löschen nur ohne Inhalt) und **Port** (ID, Richtung, Gerätetyp, Label, Symbol, BMK-Produkt, Klemme, Löschen).
-- **Projektwissen statt Kataloge:** Die Palette **+ Gerät** schlägt **„Wie im Projekt“** (Typ + Gewerk + Symbol aus vorhandenen Geräten nach Häufigkeit), **„Meine Vorlagen“** (Sitzung, „Als Vorlage merken“) und **„Nach Typ“** (Symbol aus ähnlichem Gerät, sonst leer) vor. Kabeltypen werden aus bereits verwendeten `cable_type`-Werten abgeleitet und bleiben frei editierbar; BMK-/Tag-Vorschauen entstehen aus Projekt- und Manifestdaten.
+- **Inspector-Formulare:** Felder sind nach Rolle gekennzeichnet (*Bezeichner*, *Referenz*, *Katalog/Enum*, *Freitext*); Katalogwerte kommen aus Schema und Symbol-Manifest, Referenzen aus Auswahlfeldern. **Gerät** (ID inkl. Umbenennen mit Referenz-Nachführung, Name mit Projekt-Vorschlägen, Typ, Gewerk, Symbol mit Live-Vorschau/EN-81346-Hinweis, Tag mit abgeleitetem BMK, BMK-Overrides, Raum, technischer Elternteil, Leistung, Ports inkl. Anlegen, Zu-/Abgänge mit „+ Kabel zu …“, Attributzeilen, Duplizieren, „Als Vorlage merken“, Löschen mit Kaskadenhinweis), **Kabel** (ID-Vorschlag, Kabeltyp-Combobox aus Projektwerten + Freitext, Länge, Reserve, Rolle mit automatischer `supply`-Vorbelegung bei Gewerkswechsel, Ring-ID, Von/Nach, Ports, Löschen), **Ort** (Art, Code, Name, Elternteil, Inhaltslisten, „+ Gerät hier“, „Kind anlegen“, Löschen mit vorher angezeigtem Umfang: Unterorte, Geräte inklusive technischer Nachfahren und betroffene Kabel – per Undo widerrufbar) und **Port** (ID, Richtung, Gerätetyp, Label, Symbol, BMK-Produkt, Klemme, Löschen).
+- **Orte aufbauen:** **+ Ort** leitet die Art aus Bestand bzw. Auswahl ab (leer → Gebäude, Gebäude → Geschoss, Geschoss → Raum) und wählt den passenden Elternteil sowie die nächste freie ID vor. Das leere Projekt startet mit einem Aufbau-Hinweis („Projekt aufbauen“) direkt zu Gebäude und Projektpanel.
+- **Projektpanel:** Die Toolbar-Aktion **Projekt** öffnet Metadaten (Projektname, Version, Stand `JJJJ-MM-TT`, Beschreibung), **Neues leeres Projekt** (schema-gültiges Projekt ohne Orte/Geräte, ein Undo-Schritt), **Projekt importieren** (YAML/JSON; ungültige Dateien werden mit Fehlermeldung abgelehnt, das Arbeitsmodell bleibt unverändert; gültige Importe ersetzen das Arbeitsmodell, übernehmen das Format und sind per Undo widerrufbar) sowie **Als YAML/JSON exportieren** (kanonischer Quelltext des Arbeitsmodells, nur bei gültigem Modell; Dateiname aus dem Projektnamen).
+- **Projektwissen statt Kataloge:** Die Palette **+ Gerät** bietet eine **Gewerksauswahl** (alle `SYSTEMS`), einen auf dasselbe Gewerk gefilterten technischen Eltern-Picker sowie **„Wie im Projekt“** (Typ + Gewerk + Symbol aus vorhandenen Geräten nach Häufigkeit), **„Meine Vorlagen“** (Sitzung, „Als Vorlage merken“) und **„Nach Typ“** (Symbol aus ähnlichem Gerät, sonst leer) im gewählten Gewerk. Vorschläge und Vorlagen richten die Palette auf ihr Gewerk aus und verwerfen unpassende Elternknoten. Kabeltypen werden aus bereits verwendeten `cable_type`-Werten abgeleitet und bleiben frei editierbar; BMK-/Tag-Vorschauen entstehen aus Projekt- und Manifestdaten.
 - **Befunde-Panel:** Alle Validierungsbefunde mit Schwere, Code, Meldung und Pfad/Zeile. Befunde mit Objektbezug (`src/domain/suggestions.ts`: `resolveIssueTarget`) wählen beim Klick das Objekt im Inspector und fokussieren das betroffene Feld (`data-field`); modellbezogene Befunde erscheinen zusätzlich als Badge am Baumknoten. Befunde ohne Objektbezug führen in den Quelltext-Reiter.
 - **Quelltext-Reiter:** Der kanonische **CodeMirror-6-Editor** (lokal gebündelt) mit YAML/JSON-Umschalter, 300-ms-Live-Update, Gutter-Diagnostik, „Beispieldaten wiederherstellen“ und Formatwechsel bleibt als Expertenansicht erhalten. Ein ungültiger Entwurf blockiert die Workbench nicht: Das letzte gültige Projekt bleibt für Diagramm/Berichte aktiv, die Workbench zeigt den letzten gültigen Arbeitsstand mit Hinweisbanner, und der Entwurf bleibt im Reiter erhalten. Stufe A (kompaktes Autor-YAML) ist zurückgestellt.
 - **Nicht in Phase 1+2:** Diagramm-Einbettung mit „Verbinden“-Modus sowie Ring-/Ketten-Generatoren folgen in Phase 3.
@@ -137,7 +139,8 @@ Danach `http://localhost:8080/` öffnen. Die Seite lädt Beispieldaten und Symbo
 | Filter / Symbole / Kantenbeschriftung / Port-Details / Overlay / Kabel | Seitenleiste links |
 | Symbol ändern / zurücksetzen | Inspektor rechts (gilt nur für die Sitzung) |
 | Zum Dashboard und zurück | „Daten & Prüfung“ / „← Zurück zum Diagramm“ |
-| Gerät / Raum / Kabel anlegen | `#editor`: Toolbar `+ Gerät` (Palette „Wie im Projekt“ / „Meine Vorlagen“ / „Nach Typ“), `+ Raum`, `+ Kabel` |
+| Gerät / Ort / Kabel anlegen | `#editor`: Toolbar `+ Gerät` (Palette mit Gewerksauswahl, gefiltertem Eltern-Picker, „Wie im Projekt“ / „Meine Vorlagen“ / „Nach Typ“), `+ Ort` (Gebäude → Geschoss → Raum), `+ Kabel` |
+| Projekt verwalten | `#editor` → Toolbar `Projekt`: Metadaten, Neues leeres Projekt, Import und Export (YAML/JSON) |
 | Objekt bearbeiten | `#editor`: Objekt in Baum, Tabelle oder Befund anklicken, rechts im Inspector ändern und speichern |
 | Rückgängig / Wiederholen | `#editor`: `↶` / `↷` in der Toolbar (oder `⌘/Ctrl+Z`, `⇧⌘/Ctrl+Z` außerhalb von Eingabefeldern) |
 | Quelltext bearbeiten | `#editor` → Reiter „Quelltext“: tippen (Live-Update nach 300 ms), Format `YAML`/`JSON`, „Beispieldaten wiederherstellen“ |
@@ -184,7 +187,7 @@ tests/                       Vitest-Unit-Tests (Domäne, Layout, Renderer, M3-Au
 ## Tests
 
 ```bash
-npm test           # 14 Testdateien, 208 Tests
+npm test           # 14 Testdateien, 214 Tests
 npm run typecheck  # strikte TypeScript-Prüfung
 npm run build      # Produktionsbuild inkl. Kopie von public/symbols nach dist/symbols
 ```
@@ -218,7 +221,11 @@ Tabellenmodell (Filter, stabile Sortierung mit `null` am Ende, Spalten/Zeilen). 
 kommen Tests für die Workbench-Kernlogik: Modell-Commands inklusive ID-Mustern,
 Umbenennen mit Referenz-Nachführung, Gewerkwechsel-Kaskade, Kaskadenlöschung und
 Ortsinvarianten, Projektvorschläge (Geräte, Symbole, Kabeltypen) und Befundzuordnung
-sowie `ProjectStore`-Undo/Redo und ungültige Command-/Text-Entwürfe. Zusätzlich
+sowie `ProjectStore`-Undo/Redo und ungültige Command-/Text-Entwürfe. Für das
+Baustein-Minimum kommen Tests für leere Projekte, Metadaten-Validierung,
+Orts-Kaskadenlöschung (inklusive Geräte-Nachfahren und Kanten) sowie
+`ProjectStore`-Neuanlage, Import (gültig/ungültig, Formatübernahme, Undo) und
+kanonischen Export hinzu. Zusätzlich
 wurde in Chromium per Browser-Smoke über alle Routen, Ansichten, Layout-Umschalter
 (`Fläche 2D` / `Klassisch (ELK)`), Richtungssteuerung im ELK-Fallback, Overlay, Collapse,
 Ortsansicht mit Kabeln und das Dashboard geprüft – gegen Dev-Server und statisches
@@ -231,7 +238,12 @@ Tabellen und Inspector, Raum-/Geräte-/Kabel-/Port-Anlage, Inspector-Speichern,
 abgelehnte Doppel-ID, Kabeltyp-Wiederverwendung, Tabellenfilter, Kaskadenlöschen mit
 Undo/Redo, Befund-Klick mit Feld-Fokus, Quelltext-Reiter (gültig, ungültig mit
 letztem gültigem Stand, Banner, Undo-Recovery), Formatwechsel und Wiederherstellen –
-ohne Exceptions oder Konsolenfehler.
+ohne Exceptions oder Konsolenfehler. Ein weiterer Smoke prüft das Baustein-Minimum mit
+24 Prüfungen: Metadaten speichern, leeres Projekt mit Aufbau-Hinweis und Undo/Redo,
+Ortsaufbau Gebäude → Geschoss → Raum mit Vorauswahl, Gewerkswechsel und gefilterter
+Eltern-Picker in der Palette, Kaskadenlöschung mit Undo, YAML-/JSON-Export,
+abgelehnter ungültiger Import und gültiger JSON-Import inklusive Quelltext-Reiter
+und Undo.
 
 ## Hinweise
 
@@ -241,7 +253,8 @@ ohne Exceptions oder Konsolenfehler.
   und `location_id` ersetzt das frühere Freitextfeld `room`.
 - Workbench-Änderungen, Editor-Änderungen und Symbol-Uploads gelten sitzungsweit
   (In-Memory im `ProjectStore`, kein `localStorage`); „Meine Vorlagen“ leben nur in der
-  aktuellen Sitzung. Dauerhafte Speicherung folgt mit den M4-Exporten.
+  aktuellen Sitzung. Dauerhaftes Sichern erfolgt bewusst über den Projekt-Export
+  (YAML/JSON) im Projektpanel; Autosave ist nicht Teil des Baustein-Minimums.
 - Es gibt keine fest eingebauten Betriebsmittel- oder Kabel-Kataloge: Die einzige
   kuratierte Quelle ist das Symbol-Manifest; Geräte-, Kabeltyp- und Namensvorschläge
   werden aus dem aktuellen Projekt abgeleitet.
@@ -249,4 +262,5 @@ ohne Exceptions oder Konsolenfehler.
   redaktionelle Verweise können später ergänzt werden.
 - Nächste Schritte: Workbench-Phase 3 (Diagramm-Einbettung mit „Verbinden“-Modus,
   Ring-/Ketten-Generatoren), M3.5 (datengetriebenes Bündel-/Kanalrouting) und M4
-  (Exporte/Deployment).
+  (SVG-/CSV-/GraphML-Exporte, Deployment; YAML/JSON-Import/-Export ist mit dem
+  Baustein-Minimum bereits umgesetzt).

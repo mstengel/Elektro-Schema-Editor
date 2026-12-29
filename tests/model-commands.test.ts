@@ -1,23 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import sampleProjectJson from '../src/data/examples/project.json';
-import { ProjectStore } from '../src/app-store';
+import { ProjectStore, todayIsoDate } from '../src/app-store';
 import {
   addEdge,
   addNode,
   addPort,
   addSpace,
+  createEmptyProject,
   ModelCommandError,
   nodeDeletionImpact,
   removeEdge,
   removeNode,
   removePort,
   removeSpace,
+  removeSpaceCascade,
+  spaceDeletionImpact,
   suggestEdgeId,
   suggestNodeId,
   suggestSpaceId,
   updateEdge,
   updateNode,
   updatePort,
+  updateProjectMeta,
   updateSpace,
 } from '../src/domain/model-commands';
 import {
@@ -321,5 +325,164 @@ describe('ProjectStore: modellzentrischer Kern mit Undo/Redo', () => {
     expect(store.analysis.project?.meta.project).toBe('Beispielgebäude');
     expect(store.analysis.valid).toBe(true);
     expect(store.text).toContain('project: Beispielgebäude');
+  });
+});
+
+describe('Modell-Commands: Projekt-Metadaten, leeres Projekt & Orts-Kaskade', () => {
+  it('legt ein schema-gültiges leeres Projekt an und pflegt Metadaten', () => {
+    const empty = createEmptyProject({
+      project: '  Neubau  ',
+      version: ' 0.1 ',
+      updated_at: '2026-12-29',
+      description: '  Erstaufbau  ',
+    });
+    expect(empty).toEqual({
+      meta: { project: 'Neubau', version: '0.1', updated_at: '2026-12-29', description: 'Erstaufbau' },
+      spaces: [],
+      nodes: [],
+      edges: [],
+    });
+    expect(validateProject(empty)).toMatchObject({ valid: true, issues: [] });
+    expect(suggestSpaceId(empty, 'building')).toBe('G-01');
+    expect(suggestSpaceId(empty, 'floor')).toBe('F-01');
+    expect(suggestSpaceId(empty, 'room')).toBe('R-01');
+    expect(suggestNodeId(empty, 'HVP')).toBe('HVP-01');
+    expect(suggestEdgeId(empty)).toBe('K-01');
+
+    const updated = updateProjectMeta(empty, { version: '0.2', description: '' });
+    expect(updated.meta).toEqual({ project: 'Neubau', version: '0.2', updated_at: '2026-12-29' });
+    expect('description' in updated.meta).toBe(false);
+    expect(empty.meta.version).toBe('0.1');
+
+    expectCommandError(() => updateProjectMeta(empty, { project: '   ' }), /Projektname/);
+    expectCommandError(() => updateProjectMeta(empty, { version: '' }), /Version/);
+    expectCommandError(() => updateProjectMeta(empty, { updated_at: '29.12.2026' }), /JJJJ-MM-TT/);
+    expectCommandError(() => updateProjectMeta(empty, { updated_at: '2026-02-30' }), /Kalenderdatum/);
+  });
+
+  it('berechnet den Löschumfang eines Ortes inklusive Geräten, technischen Kindern und Kanten', () => {
+    const project = base();
+    const buildingImpact = spaceDeletionImpact(project, 'BLDG-01');
+    expect(buildingImpact.spaceIds).toHaveLength(43);
+    expect(buildingImpact.nodeIds).toHaveLength(215);
+    expect(buildingImpact.edgeIds).toHaveLength(214);
+    const cleared = removeSpaceCascade(project, 'BLDG-01');
+    expect(cleared).toMatchObject({ spaces: [], nodes: [], edges: [] });
+    expect(validateProject(cleared).valid).toBe(true);
+
+    const floorImpact = spaceDeletionImpact(project, 'EG');
+    const floorRemoved = removeSpaceCascade(project, 'EG');
+    expect(floorImpact.spaceIds.length).toBeGreaterThan(1);
+    expect(floorImpact.nodeIds.length).toBeGreaterThan(0);
+    expect(floorImpact.edgeIds.length).toBeGreaterThan(0);
+    expect(floorRemoved.spaces.some((space) => space.id === 'EG' || space.parent_id === 'EG')).toBe(false);
+    expect(floorRemoved.nodes.some((node) => floorImpact.nodeIds.includes(node.id))).toBe(false);
+    expect(floorRemoved.edges.some((edge) => floorImpact.edgeIds.includes(edge.id))).toBe(false);
+    expect(validateProject(floorRemoved).valid).toBe(true);
+
+    let custom = createEmptyProject({
+      project: 'Kaskade',
+      version: '0.1',
+      updated_at: '2026-12-29',
+    });
+    custom = addSpace(custom, { id: 'G', kind: 'building', name: 'Gebäude' });
+    custom = addSpace(custom, { id: 'F', kind: 'floor', name: 'Geschoss', parent_id: 'G' });
+    custom = addSpace(custom, { id: 'R1', kind: 'room', name: 'Raum 1', parent_id: 'F' });
+    custom = addSpace(custom, { id: 'R2', kind: 'room', name: 'Raum 2', parent_id: 'F' });
+    custom = addNode(custom, { id: 'P', type: 'UV', system: 'ELT', location_id: 'R1' });
+    custom = addNode(custom, { id: 'C', type: 'SOCKET', system: 'ELT', location_id: 'R2', parent_id: 'P' });
+    const impact = spaceDeletionImpact(custom, 'R1');
+    expect(impact.spaceIds).toEqual(['R1']);
+    expect(impact.nodeIds.sort()).toEqual(['C', 'P']);
+    expect(removeSpaceCascade(custom, 'R1').nodes).toHaveLength(0);
+  });
+});
+
+describe('ProjectStore: neues Projekt, Import und Export', () => {
+  function createStore() {
+    const manifest = loadSampleManifest();
+    const analysis = analyzeProjectText(sampleProjectYaml, 'yaml', { manifest });
+    return new ProjectStore({
+      text: sampleProjectYaml,
+      format: 'yaml',
+      analysis,
+      baseManifest: manifest,
+      manifestError: null,
+      symbolStore: new SymbolAssetStore(),
+    });
+  }
+
+  it('legt ein leeres Projekt als Undo-Schritt an und synchronisiert den Quelltext', () => {
+    const store = createStore();
+    const analysis = store.newProject();
+    expect(analysis.valid).toBe(true);
+    expect(store.model).toEqual({
+      meta: { project: 'Neues Projekt', version: '0.1', updated_at: todayIsoDate() },
+      spaces: [],
+      nodes: [],
+      edges: [],
+    });
+    expect(store.analysis.valid).toBe(true);
+    expect(store.text).toContain('project: Neues Projekt');
+    expect(store.canUndo).toBe(true);
+    expect(store.undoLabel).toBe('Neues Projekt anlegen');
+
+    expect(store.undo()).toBe(true);
+    expect(store.model.meta.project).toBe('Beispielgebäude');
+    expect(store.model.nodes).toHaveLength(215);
+    expect(store.analysis.project?.nodes).toHaveLength(215);
+    expect(store.redo()).toBe(true);
+    expect(store.model.spaces).toHaveLength(0);
+  });
+
+  it('importiert nur gültige YAML-/JSON-Dateien und macht den Import rückgängig', () => {
+    const store = createStore();
+    const broken = store.importProject('meta: [kaputt', 'yaml');
+    expect(broken.valid).toBe(false);
+    expect(store.model.nodes).toHaveLength(215);
+    expect(store.canUndo).toBe(false);
+
+    const imported = structuredClone(sampleProjectJson as unknown as Project);
+    imported.meta.project = 'Importiertes Büro';
+    const jsonText = JSON.stringify(imported);
+    const analysis = store.importProject(jsonText, 'json');
+    expect(analysis.valid).toBe(true);
+    expect(store.format).toBe('json');
+    expect(store.model.meta.project).toBe('Importiertes Büro');
+    expect(store.model.nodes).toHaveLength(215);
+    expect(store.text).toBe(`${JSON.stringify(imported, null, 2)}\n`);
+    expect(store.canUndo).toBe(true);
+    expect(store.undoLabel).toBe('Projekt importieren');
+
+    expect(store.undo()).toBe(true);
+    expect(store.model.meta.project).toBe('Beispielgebäude');
+    expect(store.model.nodes).toHaveLength(215);
+    expect(analyzeProjectText(store.text, store.format).valid).toBe(true);
+  });
+
+  it('stellt nach einem ungültigen Quelltext-Entwurf über einen gültigen Import den Arbeitsstand wieder her', () => {
+    const store = createStore();
+    store.updateSource('kein: [gültiger entwurf', 'yaml');
+    expect(store.draft.valid).toBe(false);
+    store.updateSource('noch: [kaputt', 'yaml');
+    expect(store.analysis.valid).toBe(true);
+    const jsonText = JSON.stringify(sampleProjectJson);
+    const analysis = store.importProject(jsonText, 'json');
+    expect(analysis.valid).toBe(true);
+    expect(store.hasTextDraft).toBe(false);
+    expect(store.draft.valid).toBe(true);
+    expect(store.model.meta.project).toBe('Beispielgebäude');
+    expect(store.analysis.valid).toBe(true);
+    expect(store.format).toBe('json');
+  });
+
+  it('serialisiert das Arbeitsmodell kanonisch in beide Formate', () => {
+    const store = createStore();
+    store.newProject();
+    const yamlText = store.serializeProject('yaml');
+    const jsonText = store.serializeProject('json');
+    expect(analyzeProjectText(yamlText, 'yaml').valid).toBe(true);
+    expect(JSON.parse(jsonText)).toEqual(store.model);
+    expect(store.serializeProject()).toContain('Neues Projekt');
   });
 });

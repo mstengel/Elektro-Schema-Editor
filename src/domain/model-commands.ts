@@ -5,6 +5,7 @@ import type {
   NodeType,
   Port,
   Project,
+  ProjectMeta,
   ProjectNode,
   Space,
   SpaceKind,
@@ -122,6 +123,57 @@ function checkEdgeFields(
 }
 
 // ---------------------------------------------------------------------------
+// Projekt-Metadaten & leeres Projekt
+
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function cleanMeta(meta: ProjectMeta): ProjectMeta {
+  const project = typeof meta.project === 'string' ? meta.project.trim() : '';
+  if (!project) fail('Projektname darf nicht leer sein.');
+  const version = typeof meta.version === 'string' ? meta.version.trim() : '';
+  if (!version) fail('Version darf nicht leer sein.');
+  const updatedAt = typeof meta.updated_at === 'string' ? meta.updated_at.trim() : '';
+  const match = ISO_DATE_PATTERN.exec(updatedAt);
+  if (!match) fail('Stand muss ein Datum im Format JJJJ-MM-TT sein.');
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const valid =
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+  if (!valid) fail('Stand ist kein gültiges Kalenderdatum.');
+  const result: ProjectMeta = { project, version, updated_at: updatedAt };
+  const description = typeof meta.description === 'string' ? meta.description.trim() : '';
+  if (description) result.description = description;
+  return result;
+}
+
+/** Legt ein schema-gültiges, leeres Projekt mit den übergebenen Metadaten an. */
+export function createEmptyProject(meta: ProjectMeta): Project {
+  return { meta: cleanMeta(meta), spaces: [], nodes: [], edges: [] };
+}
+
+/** Aktualisiert die Projekt-Metadaten; nicht übergebene Felder bleiben erhalten. */
+export function updateProjectMeta(project: Project, patch: Partial<ProjectMeta>): Project {
+  const current = project.meta;
+  const merged: ProjectMeta = {
+    project: patch.project ?? current.project,
+    version: patch.version ?? current.version,
+    updated_at: patch.updated_at ?? current.updated_at,
+    ...(patch.description !== undefined
+      ? { description: patch.description }
+      : current.description !== undefined
+        ? { description: current.description }
+        : {}),
+  };
+  const next = clone(project);
+  next.meta = cleanMeta(merged);
+  return next;
+}
+
+// ---------------------------------------------------------------------------
 // ID-Vorschläge aus erkannten Mustern im Projekt (keine festen Präfix-Tabellen)
 
 function nextIdFromSamples(ids: readonly string[], fallbackPrefix: string): string {
@@ -152,8 +204,9 @@ function nextIdFromSamples(ids: readonly string[], fallbackPrefix: string): stri
     }
   }
   const prefix = bestPrefix ?? `${fallbackPrefix}-`;
-  let candidate = `${prefix}${String(bestMax + 1).padStart(bestWidth, '0')}`;
-  let next = bestMax + 1;
+  const start = bestPrefix === null ? 1 : bestMax + 1;
+  let candidate = `${prefix}${String(start).padStart(bestWidth, '0')}`;
+  let next = start;
   while (used.has(candidate)) {
     next += 1;
     candidate = `${prefix}${String(next).padStart(bestWidth, '0')}`;
@@ -627,5 +680,67 @@ export function removeSpace(project: Project, id: string): Project {
   }
   const next = clone(project);
   next.spaces = next.spaces.filter((space) => space.id !== id);
+  return next;
+}
+
+export interface SpaceDeletionImpact {
+  /** Der Ort selbst und alle untergeordneten Orte. */
+  spaceIds: string[];
+  /** Geräte in den betroffenen Räumen inklusive ihrer technischen Nachfahren. */
+  nodeIds: string[];
+  /** Kanten mit mindestens einem betroffenen Gerät. */
+  edgeIds: string[];
+}
+
+function spaceDescendantIds(project: Project, rootId: string): Set<string> {
+  const result = new Set<string>([rootId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const space of project.spaces) {
+      if (space.parent_id && result.has(space.parent_id) && !result.has(space.id)) {
+        result.add(space.id);
+        changed = true;
+      }
+    }
+  }
+  return result;
+}
+
+/** Ermittelt den vollständigen Löschumfang eines Ortes inklusive Inhalt. */
+export function spaceDeletionImpact(project: Project, id: string): SpaceDeletionImpact {
+  requireSpace(project, id);
+  const spaceIds = spaceDescendantIds(project, id);
+  const nodeIds = new Set<string>();
+  for (const node of project.nodes) {
+    if (spaceIds.has(node.location_id)) nodeIds.add(node.id);
+  }
+  // Geräte können technisch unter einem Gerät in einem anderen Raum hängen.
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const node of project.nodes) {
+      if (node.parent_id && nodeIds.has(node.parent_id) && !nodeIds.has(node.id)) {
+        nodeIds.add(node.id);
+        changed = true;
+      }
+    }
+  }
+  const edgeIds = project.edges
+    .filter((edge) => nodeIds.has(edge.from) || nodeIds.has(edge.to))
+    .map((edge) => edge.id);
+  return { spaceIds: [...spaceIds], nodeIds: [...nodeIds], edgeIds };
+}
+
+/** Löscht einen Ort samt Unterorten, enthaltenen Geräten und angrenzenden Kanten. */
+export function removeSpaceCascade(project: Project, id: string): Project {
+  const impact = spaceDeletionImpact(project, id);
+  const spaces = new Set(impact.spaceIds);
+  const nodes = new Set(impact.nodeIds);
+  const edges = new Set(impact.edgeIds);
+  const next = clone(project);
+  next.spaces = next.spaces.filter((space) => !spaces.has(space.id));
+  next.nodes = next.nodes.filter((node) => !nodes.has(node.id));
+  next.edges = next.edges.filter((edge) => !edges.has(edge.id));
   return next;
 }

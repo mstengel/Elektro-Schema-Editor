@@ -1372,6 +1372,7 @@ th.is-sorted .m3-sort-btn {
 
 .wb-field input,
 .wb-field select,
+.wb-field textarea,
 .wb-mini-form input,
 .wb-mini-form select {
   width: 100%;
@@ -1385,8 +1386,15 @@ th.is-sorted .m3-sort-btn {
   font-size: 0.78rem;
 }
 
+.wb-field textarea {
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.45;
+}
+
 .wb-field input:focus,
 .wb-field select:focus,
+.wb-field textarea:focus,
 .wb-mini-form input:focus,
 .wb-mini-form select:focus,
 .wb-attr-row input:focus {
@@ -1802,4 +1810,39 @@ th.is-sorted .m3-sort-btn {
     background: transparent;
     border-top: none;
   }
+}
+
+/* Projektpanel (Metadaten, Neu, Import/Export) */
+.wb-project-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wb-project-panel > .wb-field-hint {
+  margin: 0;
+}
+
+.wb-project-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wb-project-actions .btn {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.wb-project-error {
+  padding: 8px 9px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
