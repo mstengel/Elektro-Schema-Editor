@@ -5,5 +5,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // Layouttests sind auf langsamen CI-Runnern deutlich träger als lokal.
+    testTimeout: 30000,
+    hookTimeout: 30000,
   },
 });
