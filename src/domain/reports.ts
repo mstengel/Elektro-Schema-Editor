@@ -1,4 +1,9 @@
-import { getExpectedNodeClass, getExpectedPortClass } from './en81346';
+import {
+  expectedNodeClass,
+  resolveProjectDefinitions,
+  type ResolvedProjectDefinitions,
+} from './definitions';
+import { getExpectedPortClass } from './en81346';
 import type { ValidationIssue } from './issues';
 import { buildSpaceIndex, spacePathLabel } from './spaces';
 import {
@@ -7,13 +12,12 @@ import {
   type SymbolManifest,
 } from './symbols';
 import { isInterfaceEdge } from './topology';
-import {
-  SYSTEMS,
-  type Edge,
-  type NodeType,
-  type Project,
-  type ProjectNode,
-  type System,
+import type {
+  Edge,
+  NodeType,
+  Project,
+  ProjectNode,
+  System,
 } from './types';
 import { validateProject, type ProjectValidationOptions } from './validation';
 
@@ -21,9 +25,14 @@ function cmpStr(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function systemRank(system: System): number {
-  const index = (SYSTEMS as readonly string[]).indexOf(system);
-  return index >= 0 ? index : SYSTEMS.length;
+function systemRank(defs: ResolvedProjectDefinitions, system: System): number {
+  const index = defs.systems.findIndex((entry) => entry.id === system);
+  return index >= 0 ? index : defs.systems.length;
+}
+
+function nodeTypeRank(defs: ResolvedProjectDefinitions, type: NodeType): number {
+  const index = defs.nodeTypes.findIndex((entry) => entry.id === type);
+  return index >= 0 ? index : defs.nodeTypes.length;
 }
 
 function finiteNumber(value: unknown): number | null {
@@ -70,6 +79,7 @@ export function edgeReservePct(edge: Edge): number {
  * nach `system` und `cable_type`, inklusive Ring- und Schnittstellenkennzeichnung.
  */
 export function buildCableList(project: Project): CableListReport {
+  const defs = resolveProjectDefinitions(project);
   const nodeById = new Map<string, ProjectNode>();
   for (const node of project.nodes) {
     if (!nodeById.has(node.id)) nodeById.set(node.id, node);
@@ -137,7 +147,8 @@ export function buildCableList(project: Project): CableListReport {
     }))
     .sort(
       (a, b) =>
-        systemRank(a.system) - systemRank(b.system) || cmpStr(a.cableType, b.cableType),
+        systemRank(defs, a.system) - systemRank(defs, b.system) ||
+        cmpStr(a.cableType, b.cableType),
     );
 
   return { rows, totals };
@@ -171,21 +182,21 @@ function isPowerFlowEdge(edge: Edge): boolean {
   return edge.role === undefined || edge.role === 'power' || edge.role === 'supply';
 }
 
-const POWER_TYPE_PRIORITY: Partial<Record<NodeType, number>> = {
-  HVP: 0,
-  UV: 1,
-  BMZ: 2,
-  SMGW: 3,
-  CONTROLLER: 4,
-};
+function powerTypePriority(defs: ResolvedProjectDefinitions, type: NodeType): number {
+  const def = defs.nodeTypeById.get(type);
+  // Verteilende Typen zuerst, danach Feldgeräte in Definitionsreihenfolge.
+  return def?.role === 'distribution' ? nodeTypeRank(defs, type) : 1000 + nodeTypeRank(defs, type);
+}
 
 /**
  * Leistungsbilanz: rekursive Summation von `power_w` entlang der
- * Versorgungsbäume (`power`/`supply`, inkl. Schnittstellenversorgung) bis zu
- * `UV` und `HVP`. Zyklen werden deterministisch aufgelöst (Rückkanten zählen
- * nicht als Versorgungsfluss).
+ * Versorgungsbäume (`power`/`supply`, inkl. Schnittstellenversorgung). Kandidaten
+ * sind verteilende Typen (Rolle `distribution`), Knoten mit eigener Leistung
+ * und Schnittstelleneinspeisungen. Zyklen werden deterministisch aufgelöst
+ * (Rückkanten zählen nicht als Versorgungsfluss).
  */
 export function buildPowerBalance(project: Project): PowerBalanceReport {
+  const defs = resolveProjectDefinitions(project);
   const nodeById = new Map<string, ProjectNode>();
   for (const node of project.nodes) {
     if (!nodeById.has(node.id)) nodeById.set(node.id, node);
@@ -249,8 +260,7 @@ export function buildPowerBalance(project: Project): PowerBalanceReport {
     });
     const isCandidate =
       ownPower(node) > 0 ||
-      node.type === 'HVP' ||
-      node.type === 'UV' ||
+      defs.nodeTypeById.get(node.type)?.role === 'distribution' ||
       Boolean(interfaceFeed);
     if (!isCandidate) continue;
 
@@ -274,8 +284,8 @@ export function buildPowerBalance(project: Project): PowerBalanceReport {
 
   rows.sort(
     (a, b) =>
-      systemRank(a.system) - systemRank(b.system) ||
-      (POWER_TYPE_PRIORITY[a.type] ?? 9) - (POWER_TYPE_PRIORITY[b.type] ?? 9) ||
+      systemRank(defs, a.system) - systemRank(defs, b.system) ||
+      powerTypePriority(defs, a.type) - powerTypePriority(defs, b.type) ||
       cmpStr(a.nodeId, b.nodeId),
   );
 
@@ -323,6 +333,7 @@ export interface BillOfMaterialsReport {
  * `type`/`device_type`.
  */
 export function buildBillOfMaterials(project: Project): BillOfMaterialsReport {
+  const defs = resolveProjectDefinitions(project);
   const spaceIndex = buildSpaceIndex(project.spaces);
   const roomPathOf = (locationId: string): string => {
     const space = spaceIndex.byId.get(locationId);
@@ -371,14 +382,14 @@ export function buildBillOfMaterials(project: Project): BillOfMaterialsReport {
 
   const nodes = [...nodeCounts.values()].sort(
     (a, b) =>
-      systemRank(a.system) - systemRank(b.system) ||
+      systemRank(defs, a.system) - systemRank(defs, b.system) ||
       cmpStr(a.roomPath, b.roomPath) ||
       cmpStr(a.locationId, b.locationId) ||
       cmpStr(a.type, b.type),
   );
   const ports = [...portCounts.values()].sort(
     (a, b) =>
-      systemRank(a.system) - systemRank(b.system) ||
+      systemRank(defs, a.system) - systemRank(defs, b.system) ||
       cmpStr(a.roomPath, b.roomPath) ||
       cmpStr(a.locationId, b.locationId) ||
       cmpStr(a.deviceType, b.deviceType),
@@ -439,6 +450,7 @@ export function buildMissingSymbolsReport(
   manifest: SymbolManifest | null,
   options: MissingSymbolsOptions = {},
 ): MissingSymbolsReport {
+  const defs = resolveProjectDefinitions(project);
   const manifestIndex = manifest ? createSymbolIndex(manifest) : new Map();
   const loaded = options.loadedSymbolIds;
   const rows = new Map<string, MissingSymbolRow>();
@@ -487,7 +499,7 @@ export function buildMissingSymbolsReport(
   };
 
   for (const node of project.nodes) {
-    const expectedClass = getExpectedNodeClass(node.type);
+    const expectedClass = expectedNodeClass(defs, node.type);
     const nodeSymbol = node.symbol?.trim() ? node.symbol.trim() : null;
     addUsage(nodeSymbol, {
       kind: 'node',
@@ -616,6 +628,9 @@ function qualityCategoryOf(issue: ValidationIssue): QualityCategoryId {
     case 'E_LOCATION_NOT_ROOM':
     case 'E_EDGE_SYSTEM_MISMATCH':
     case 'E_PARENT_SYSTEM_MISMATCH':
+    case 'E_PARENT_ROLE':
+    case 'E_UNKNOWN_SYSTEM':
+    case 'E_UNKNOWN_NODE_TYPE':
     case 'E_UNKNOWN_PARENT':
     case 'E_UNKNOWN_SPACE_PARENT':
     case 'E_SPACE_PARENT_KIND':

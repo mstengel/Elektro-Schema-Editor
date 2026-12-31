@@ -15,10 +15,11 @@ export type LayoutDirection = 'DOWN' | 'RIGHT';
 /** Layout-Richtung mit „automatisch“ (nach Seitenverhältnis der Zeichenfläche). */
 export type DirectionSetting = 'auto' | LayoutDirection;
 export type ViewMode = 'technik' | 'ort';
-export type DisplaySystem = 'ELT' | 'GMA' | 'GA' | 'BRAND';
 
 export interface DiagramFilters {
+  /** Schlüssel sind die freien Gewerks-IDs des Projekts. */
   systems: Record<System, boolean>;
+  /** Schlüssel sind die freien Knotentyp-IDs des Projekts. */
   types: Record<NodeType, boolean>;
   /** Geschoss-Sichtbarkeit in der Ortsansicht, indiziert nach Space-ID (`kind: floor`). */
   floors: Record<string, boolean>;

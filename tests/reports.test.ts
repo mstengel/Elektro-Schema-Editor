@@ -44,15 +44,21 @@ describe('M3-Auswertungen: Beispieldaten', () => {
     const report = buildPowerBalance(project);
     expect(report.totalPowerW).toBe(36000);
     expect(report.rootCount).toBe(1);
-    expect(report.rows.map((row) => [row.nodeId, row.ownPowerW, row.aggregatePowerW])).toEqual([
-      ['HVP-01', 0, 36000],
-      ['UV-EG-01', 9000, 9000],
-      ['UV-EG-02', 9000, 9000],
-      ['UV-OG-01', 9000, 9000],
-      ['UV-OG-02', 9000, 9000],
-      ['BMZ-01', 0, 0],
-      ['DDC-01', 0, 0],
-    ]);
+    // Alle verteilenden Knotentypen (Rolle distribution) erscheinen als
+    // Kandidaten: HVP, 4 UV und 20 AD in ELT, BMZ in GMA, SMGW/Controller/DDC in GA.
+    expect(report.rows).toHaveLength(36);
+    const row = (id: string) => {
+      const found = report.rows.find((entry) => entry.nodeId === id);
+      expect(found, id).toBeDefined();
+      return [found!.ownPowerW, found!.aggregatePowerW];
+    };
+    expect(row('HVP-01')).toEqual([0, 36000]);
+    for (const uvId of ['UV-EG-01', 'UV-EG-02', 'UV-OG-01', 'UV-OG-02']) {
+      expect(row(uvId)).toEqual([9000, 9000]);
+    }
+    expect(row('BMZ-01')).toEqual([0, 0]);
+    expect(row('DDC-01')).toEqual([0, 0]);
+    expect(report.rows[0]!.nodeId).toBe('HVP-01');
     expect(report.rows[0]!.isSupplyRoot).toBe(true);
     expect(report.rows[1]!.suppliedViaEdgeId).toBe('K-001');
     const bmz = report.rows.find((row) => row.nodeId === 'BMZ-01')!;

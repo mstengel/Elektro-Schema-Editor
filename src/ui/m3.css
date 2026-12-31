@@ -1846,3 +1846,118 @@ th.is-sorted .m3-sort-btn {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+/* ---------------------------------------------------------------------------
+   Schema-Verwaltung (Gewerke & Knotentypen)
+   ------------------------------------------------------------------------- */
+
+.wb-definitions-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wb-def-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wb-def-title {
+  margin: 0;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wb-def-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.wb-def-card--new {
+  border-style: dashed;
+  background: var(--surface-muted);
+}
+
+.wb-def-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wb-def-id {
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.wb-def-legacy-note {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warn-bg, #fef3c7);
+  color: #78350f;
+}
+
+.wb-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wb-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--swatch, #475569);
+  box-shadow: 0 0 0 1px var(--border);
+  cursor: pointer;
+}
+
+.wb-swatch.is-active {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.wb-def-template {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wb-def-template .wb-field {
+  flex: 1;
+  min-width: 160px;
+}
+
+.wb-schema-callout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warn, #b45309);
+  border-radius: 8px;
+  background: var(--warn-bg, #fef3c7);
+  color: #3f2a0a;
+  font-size: 0.82rem;
+}
+
+.wb-schema-callout .link-btn {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}

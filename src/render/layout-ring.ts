@@ -13,17 +13,19 @@ export interface RingCandidate {
 /**
  * Erkennt geschlossene Ringe unter den sichtbaren Kanten mit `ring_id`:
  * jedes beteiligte Betriebsmittel hat Grad 2, der Ring ist zusammenhängend,
- * alle Kanten liegen im aktiven Gewerk. Die Reihenfolge beginnt bevorzugt am
- * BMZ (sonst bei der kleinsten ID). Die Traversierungsreihenfolge dient nur der
- * kompakten Darstellung; sie zeichnet keine Kante als besonders aus.
+ * alle Kanten liegen im aktiven Gewerk. Die Reihenfolge beginnt bevorzugt an
+ * einem als Anker geeigneten Knoten (Rolle `distribution`, z. B. BMZ oder ein
+ * Verteiler), sonst bei der kleinsten ID. Die Traversierungsreihenfolge dient
+ * nur der kompakten Darstellung; sie zeichnet keine Kante als besonders aus.
  *
- * Mehrere Ringe dürfen sich denselben Ankerknoten (z. B. BMZ) teilen – die
- * Erkennung erfolgt je `ring_id` unabhängig.
+ * Mehrere Ringe dürfen sich denselben Ankerknoten teilen – die Erkennung
+ * erfolgt je `ring_id` unabhängig.
  */
 export function detectRings(
   ringEdges: readonly Edge[],
   activeSystem: System,
   visibleNodes: ReadonlyMap<string, ProjectNode>,
+  isPreferredAnchor?: (node: ProjectNode) => boolean,
 ): RingCandidate[] {
   const groups = new Map<string, Edge[]>();
   for (const edge of ringEdges) {
@@ -65,11 +67,17 @@ export function detectRings(
     }
     if (!ok) continue;
 
-    // Startknoten: bevorzugt BMZ, sonst kleinste ID.
+    // Startknoten: bevorzugt ein geeigneter Anker (z. B. Rolle distribution),
+    // sonst deterministisch die kleinste ID.
     const nodeIds = [...adjacency.keys()];
+    const sortedIds = [...nodeIds].sort((a, b) => a.localeCompare(b));
     const start =
-      nodeIds.find((id) => visibleNodes.get(id)?.type === 'BMZ') ??
-      [...nodeIds].sort((a, b) => a.localeCompare(b))[0]!;
+      (isPreferredAnchor
+        ? sortedIds.find((id) => {
+            const node = visibleNodes.get(id);
+            return Boolean(node && isPreferredAnchor(node));
+          })
+        : undefined) ?? sortedIds[0]!;
 
     const order: string[] = [start];
     const edges: Edge[] = [];

@@ -1066,46 +1066,6 @@ button.link-chip:hover {
   --sys-ink: #1e293b;
 }
 
-.sys-ELT {
-  --sys: #b45309;
-  --sys-bg: #fffbeb;
-  --sys-soft: #fde68a;
-  --sys-border: #f59e0b;
-  --sys-ink: #78350f;
-}
-
-.sys-GMA {
-  --sys: #b91c1c;
-  --sys-bg: #fef2f2;
-  --sys-soft: #fecaca;
-  --sys-border: #f87171;
-  --sys-ink: #7f1d1d;
-}
-
-.sys-GA {
-  --sys: #0f766e;
-  --sys-bg: #f0fdfa;
-  --sys-soft: #99f6e4;
-  --sys-border: #2dd4bf;
-  --sys-ink: #134e4a;
-}
-
-.sys-BRAND {
-  --sys: #6d28d9;
-  --sys-bg: #f5f3ff;
-  --sys-soft: #ddd6fe;
-  --sys-border: #a78bfa;
-  --sys-ink: #4c1d95;
-}
-
-.sys-COMMON {
-  --sys: #475569;
-  --sys-bg: #f8fafc;
-  --sys-soft: #e2e8f0;
-  --sys-border: #94a3b8;
-  --sys-ink: #1e293b;
-}
-
 .diagram-svg text {
   user-select: none;
   -webkit-user-select: none;
@@ -1425,15 +1385,6 @@ button.link-chip:hover {
 .diagram-port.is-selected .port-dot-box {
   stroke: #1d4ed8;
   stroke-width: 2;
-}
-
-/* Symbol-Vorschau im Inspektor erbt die Systemfarben */
-.symbol-block.sys-ELT,
-.symbol-block.sys-GMA,
-.symbol-block.sys-GA,
-.symbol-block.sys-BRAND,
-.symbol-block.sys-COMMON {
-  --preview-sys: var(--sys);
 }
 
 /* Responsive */

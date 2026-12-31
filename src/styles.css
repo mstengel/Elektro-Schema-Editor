@@ -17,17 +17,6 @@
   --info: #1d4ed8;
   --info-bg: #dbeafe;
 
-  --elt: #92400e;
-  --elt-bg: #fef3c7;
-  --gma: #b91c1c;
-  --gma-bg: #fee2e2;
-  --ga: #0f766e;
-  --ga-bg: #ccfbf1;
-  --brand: #6d28d9;
-  --brand-bg: #ede9fe;
-  --common: #475569;
-  --common-bg: #e2e8f0;
-
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
 }
@@ -278,34 +267,10 @@ details.panel[open] > summary {
   white-space: nowrap;
 }
 
-.system-elt {
-  color: var(--elt);
-  background: var(--elt-bg);
-  border-color: #fcd34d;
-}
-
-.system-gma {
-  color: var(--gma);
-  background: var(--gma-bg);
-  border-color: #fca5a5;
-}
-
-.system-ga {
-  color: var(--ga);
-  background: var(--ga-bg);
-  border-color: #5eead4;
-}
-
-.system-brand {
-  color: var(--brand);
-  background: var(--brand-bg);
-  border-color: #c4b5fd;
-}
-
-.system-common {
-  color: var(--common);
-  background: var(--common-bg);
-  border-color: #cbd5e1;
+.system-pill {
+  color: var(--sys-ink, #1e293b);
+  background: var(--sys-bg, #f8fafc);
+  border-color: var(--sys-border, #cbd5e1);
 }
 
 .pill-neutral {
@@ -349,8 +314,8 @@ details.panel[open] > summary {
 }
 
 .symbol-unused {
-  background: var(--common-bg);
-  color: var(--common);
+  background: #e2e8f0;
+  color: #475569;
 }
 
 .type-badge {

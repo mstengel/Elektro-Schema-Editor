@@ -4,11 +4,14 @@ import {
   type SymbolTableRow,
   type SymbolTableStatus,
 } from '../domain/symbols';
-import { SYSTEMS, type System } from '../domain/types';
+import { resolveProjectDefinitions } from '../domain/definitions';
+import type { Project, System } from '../domain/types';
 import { escapeAttribute, escapeHtml } from '../render/escape';
+import { systemStyleFor } from '../render/palette';
 import { resolveSymbolDisplay } from '../render/symbols';
 import { renderSymbolSlot } from '../render/svg';
 import { projectInfoOf, renderTopbar } from './app-nav';
+import { systemPillHtml } from './system-pill';
 
 export type SymbolStatusFilter = 'all' | SymbolTableStatus;
 
@@ -37,11 +40,6 @@ const STATUS_FILTERS: Array<[SymbolStatusFilter, string]> = [
   ['unused', 'unused'],
 ];
 
-function systemPill(system: System | null): string {
-  if (!system) return '<span class="pill pill-neutral">—</span>';
-  return `<span class="pill system-${escapeAttribute(system.toLowerCase())}">${escapeHtml(system)}</span>`;
-}
-
 function filteredRows(rows: readonly SymbolTableRow[], state: SymbolsViewState): SymbolTableRow[] {
   const query = state.query.trim().toLowerCase();
   const tokens = query.split(/\s+/).filter((token) => token.length > 0);
@@ -56,7 +54,7 @@ function filteredRows(rows: readonly SymbolTableRow[], state: SymbolsViewState):
   });
 }
 
-function previewHtml(row: SymbolTableRow, store: ProjectStore): string {
+function previewHtml(project: Project, row: SymbolTableRow, store: ProjectStore): string {
   const display = resolveSymbolDisplay(
     {
       symbolId: row.id,
@@ -66,11 +64,13 @@ function previewHtml(row: SymbolTableRow, store: ProjectStore): string {
     store.manifestIndex,
     store.symbolStore,
   );
-  const systemClass = row.system ? ` sys-${row.system}` : ' sys-COMMON';
-  return `<svg class="symbol-tile-svg${systemClass}" viewBox="0 0 64 64" role="img" aria-label="Vorschau ${escapeAttribute(row.label)}">${renderSymbolSlot(display, 2, 2, 60)}</svg>`;
+  const defs = resolveProjectDefinitions(project);
+  const def = row.system ? defs.systemById.get(row.system) : defs.systemById.get('COMMON');
+  const systemClass = row.system ? ' sys-unknown' : ' sys-COMMON';
+  return `<svg class="symbol-tile-svg${systemClass}" style="${systemStyleFor(def)}" viewBox="0 0 64 64" role="img" aria-label="Vorschau ${escapeAttribute(row.label)}">${renderSymbolSlot(display, 2, 2, 60)}</svg>`;
 }
 
-function renderCard(row: SymbolTableRow, store: ProjectStore): string {
+function renderCard(project: Project, row: SymbolTableRow, store: ProjectStore): string {
   const uploaded = store.uploadList.some((upload) => upload.symbolId === row.id);
   const usageLabel = row.usageCount === 1 ? '1× verwendet' : `${row.usageCount}× verwendet`;
   const note =
@@ -78,7 +78,7 @@ function renderCard(row: SymbolTableRow, store: ProjectStore): string {
       ? '<div class="symbol-card-note">Nur im Projekt referenziert – noch nicht im Manifest.</div>'
       : '';
   return `<article class="symbol-card symbol-card--${row.tableStatus}" data-symbol-card="${escapeAttribute(row.id)}">
-    <div class="symbol-tile" title="${escapeAttribute(row.label)}">${previewHtml(row, store)}</div>
+    <div class="symbol-tile" title="${escapeAttribute(row.label)}">${previewHtml(project, row, store)}</div>
     <div class="symbol-card-body">
       <div class="symbol-card-head">
         <code class="symbol-card-id">${escapeHtml(row.id)}</code>
@@ -86,7 +86,7 @@ function renderCard(row: SymbolTableRow, store: ProjectStore): string {
       </div>
       <div class="symbol-card-label">${escapeHtml(row.label)}</div>
       <div class="symbol-card-meta">
-        ${systemPill(row.system)}
+        ${systemPillHtml(project, row.system)}
         <span class="symbol-meta-chip" title="EN 81346-Kennbuchstabe">-${escapeHtml(row.en81346_class ?? '?')}</span>
         <span class="symbol-meta-chip" title="Verwendungen im Projekt">${escapeHtml(usageLabel)}</span>
         ${uploaded ? '<span class="badge symbol-ok symbol-local">lokal zugeordnet</span>' : ''}
@@ -126,6 +126,11 @@ export function mountSymbolsView(
     const manifest = store.manifest;
     const project = analysis.project;
     const rows = project && manifest ? buildSymbolTable(project, manifest) : [];
+    const defs = project ? resolveProjectDefinitions(project) : null;
+    if (state.system !== 'all' && !defs?.systemById.has(state.system)) {
+      state.system = 'all';
+    }
+    const filterSystems = defs?.systems ?? [];
     const counts: Record<SymbolStatusFilter, number> = {
       all: rows.length,
       ok: rows.filter((row) => row.tableStatus === 'ok').length,
@@ -166,10 +171,12 @@ export function mountSymbolsView(
                   <label class="m3-field">Gewerk
                     <select id="symbols-system-filter" aria-label="Gewerk filtern">
                       <option value="all"${state.system === 'all' ? ' selected' : ''}>Alle Gewerke</option>
-                      ${SYSTEMS.map(
-                        (system) =>
-                          `<option value="${system}"${state.system === system ? ' selected' : ''}>${system}</option>`,
-                      ).join('')}
+                      ${filterSystems
+                        .map(
+                          (def) =>
+                            `<option value="${escapeAttribute(def.id)}"${state.system === def.id ? ' selected' : ''}>${escapeHtml(def.label || def.id)}</option>`,
+                        )
+                        .join('')}
                     </select>
                   </label>
                   <label class="m3-field m3-field--grow">Suche
@@ -198,7 +205,7 @@ export function mountSymbolsView(
       }
       grid.innerHTML =
         visible.length > 0
-          ? visible.map((row) => renderCard(row, store)).join('')
+          ? project ? visible.map((row) => renderCard(project, row, store)).join('') : ''
           : '<p class="m3-empty">Keine Symbole für die aktuellen Filter.</p>';
     };
     renderGrid();

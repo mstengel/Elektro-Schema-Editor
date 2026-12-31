@@ -1,8 +1,12 @@
 import { ajv, mapAjvErrors } from './ajv';
 import { formatBmkTag, resolveNodeBmk, type ResolvedNodeBmk } from './bmk';
 import {
+  expectedNodeClass,
+  resolveProjectDefinitions,
+  type ResolvedProjectDefinitions,
+} from './definitions';
+import {
   en81346Table,
-  getExpectedNodeClass,
   getExpectedPortClass,
   isKnownEn81346Class,
   type En81346Table,
@@ -393,6 +397,83 @@ function warnUnmarkedSupplyCycles(
   }
 }
 
+function validateDefinitions(
+  project: Project,
+  defs: ResolvedProjectDefinitions,
+  issues: ValidationIssue[],
+): void {
+  const seenSystems = new Map<string, number>();
+  (project.systems ?? []).forEach((entry, index) => {
+    const first = seenSystems.get(entry.id);
+    if (first !== undefined) {
+      issues.push({
+        severity: 'error',
+        code: 'E_DUPLICATE_SYSTEM_ID',
+        message: `Gewerks-ID "${entry.id}" ist mehrfach vergeben (u. a. in systems[${first}]).`,
+        path: `systems[${index}].id`,
+      });
+    } else {
+      seenSystems.set(entry.id, index);
+    }
+  });
+
+  const seenTypes = new Map<string, number>();
+  (project.node_types ?? []).forEach((entry, index) => {
+    const first = seenTypes.get(entry.id);
+    if (first !== undefined) {
+      issues.push({
+        severity: 'error',
+        code: 'E_DUPLICATE_NODE_TYPE_ID',
+        message: `Knotentyp-ID "${entry.id}" ist mehrfach vergeben (u. a. in node_types[${first}]).`,
+        path: `node_types[${index}].id`,
+      });
+    } else {
+      seenTypes.set(entry.id, index);
+    }
+    if (entry.en81346_class && !isKnownEn81346Class(entry.en81346_class)) {
+      issues.push({
+        severity: 'error',
+        code: 'E_UNKNOWN_EN_CLASS',
+        message: `Knotentyp "${entry.id}" verweist auf die unbekannte EN-81346-Klasse "${entry.en81346_class}".`,
+        path: `node_types[${index}].en81346_class`,
+      });
+    }
+  });
+
+  project.nodes.forEach((node, index) => {
+    if (!defs.systemById.has(node.system)) {
+      issues.push({
+        severity: 'error',
+        code: 'E_UNKNOWN_SYSTEM',
+        message: `Knoten "${node.id}" verweist auf das nicht definierte Gewerk "${node.system}".`,
+        path: `nodes[${index}].system`,
+        nodeId: node.id,
+      });
+    }
+    if (!defs.nodeTypeById.has(node.type)) {
+      issues.push({
+        severity: 'error',
+        code: 'E_UNKNOWN_NODE_TYPE',
+        message: `Knoten "${node.id}" verweist auf den nicht definierten Knotentyp "${node.type}".`,
+        path: `nodes[${index}].type`,
+        nodeId: node.id,
+      });
+    }
+  });
+
+  project.edges.forEach((edge, index) => {
+    if (!defs.systemById.has(edge.system)) {
+      issues.push({
+        severity: 'error',
+        code: 'E_UNKNOWN_SYSTEM',
+        message: `Kante "${edge.id}" verweist auf das nicht definierte Gewerk "${edge.system}".`,
+        path: `edges[${index}].system`,
+        edgeId: edge.id,
+      });
+    }
+  });
+}
+
 function validateSemantics(
   project: Project,
   options: ProjectValidationOptions,
@@ -400,6 +481,8 @@ function validateSemantics(
 ): Record<string, ResolvedNodeInfo> {
   const table = options.en81346Table ?? en81346Table;
   const manifestIndex = options.manifest ? createSymbolIndex(options.manifest) : new Map();
+  const defs = resolveProjectDefinitions(project);
+  validateDefinitions(project, defs, issues);
 
   const { firstSpaceById } = validateSpaces(project, issues);
 
@@ -487,6 +570,17 @@ function validateSemantics(
           path: `nodes[${index}].parent_id`,
           nodeId: node.id,
         });
+      } else {
+        const parentType = defs.nodeTypeById.get(parent.type);
+        if (parentType && parentType.role !== 'distribution') {
+          issues.push({
+            severity: 'error',
+            code: 'E_PARENT_ROLE',
+            message: `Übergeordneter Knoten "${parent.id}" hat den Typ "${parent.type}" (Rolle field) und kann keine technischen Kinder tragen.`,
+            path: `nodes[${index}].parent_id`,
+            nodeId: node.id,
+          });
+        }
       }
     }
   }
@@ -624,7 +718,7 @@ function validateSemantics(
   // BMK/Tag-Auflösung und Qualitätswarnungen
   const entries = project.nodes.map((node, index) => {
     const resolved = resolveNodeBmk(node, firstSpaceById.get(node.location_id));
-    const expectedClass = getExpectedNodeClass(node.type, table);
+    const expectedClass = expectedNodeClass(defs, node.type);
     return { node, index, resolved, expectedClass };
   });
 

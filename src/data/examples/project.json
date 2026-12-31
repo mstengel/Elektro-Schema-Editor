@@ -5,6 +5,119 @@
     "updated_at": "2026-12-26",
     "description": "Beispieldaten: Bürogebäude mit 40 Räumen auf zwei Geschossen. ELT: HVP mit Drehstromzähler, vier Unterverteilern, 20 Abzweigdosen und je Raum Steckdose, Schalter und Leuchte (inkl. Feldszenario mit vier 3er-Steckdosen und zwei Leuchtenzweigen). GMA: BMZ mit geschlossenem Melderring aus 40 Meldern. GA: DDC-Station mit SMGW, acht Raumcontrollern und 16 Sensoren. Versorgungsschnittstellen ELT → GMA und ELT → GA."
   },
+  "systems": [
+    {
+      "id": "ELT",
+      "label": "Elektrotechnik",
+      "color": "#b45309"
+    },
+    {
+      "id": "GMA",
+      "label": "Gefahrenmeldeanlage",
+      "color": "#b91c1c"
+    },
+    {
+      "id": "GA",
+      "label": "Gebäudeautomation",
+      "color": "#0f766e"
+    },
+    {
+      "id": "BRAND",
+      "label": "Brandschutz",
+      "color": "#6d28d9"
+    },
+    {
+      "id": "COMMON",
+      "label": "Allgemein",
+      "color": "#475569"
+    }
+  ],
+  "node_types": [
+    {
+      "id": "HVP",
+      "label": "Hauptverteilung",
+      "role": "distribution",
+      "id_prefix": "HVP",
+      "en81346_class": "A"
+    },
+    {
+      "id": "UV",
+      "label": "Unterverteilung",
+      "role": "distribution",
+      "id_prefix": "UV",
+      "en81346_class": "A"
+    },
+    {
+      "id": "METER",
+      "label": "Zähler / Messgerät",
+      "role": "field",
+      "id_prefix": "Z",
+      "en81346_class": "P"
+    },
+    {
+      "id": "SMGW",
+      "label": "Smart-Meter-Gateway",
+      "role": "distribution",
+      "id_prefix": "SMGW",
+      "en81346_class": "A"
+    },
+    {
+      "id": "AD",
+      "label": "Abzweigdose / Baugruppe",
+      "role": "distribution",
+      "id_prefix": "AD",
+      "en81346_class": "A"
+    },
+    {
+      "id": "SOCKET",
+      "label": "Steckdose",
+      "role": "field",
+      "id_prefix": "S",
+      "en81346_class": "X"
+    },
+    {
+      "id": "SWITCH",
+      "label": "Schalter",
+      "role": "field",
+      "id_prefix": "SW",
+      "en81346_class": "Q"
+    },
+    {
+      "id": "LIGHT",
+      "label": "Leuchte",
+      "role": "field",
+      "id_prefix": "L",
+      "en81346_class": "E"
+    },
+    {
+      "id": "SENSOR",
+      "label": "Sensor / Melder",
+      "role": "field",
+      "id_prefix": "SENS",
+      "en81346_class": "B"
+    },
+    {
+      "id": "CONTROLLER",
+      "label": "Controller / Steuerung",
+      "role": "distribution",
+      "id_prefix": "CTRL",
+      "en81346_class": "A"
+    },
+    {
+      "id": "DETECTOR",
+      "label": "Melder",
+      "role": "field",
+      "id_prefix": "MEL",
+      "en81346_class": "B"
+    },
+    {
+      "id": "BMZ",
+      "label": "Brandmeldezentrale",
+      "role": "distribution",
+      "id_prefix": "BMZ",
+      "en81346_class": "A"
+    }
+  ],
   "spaces": [
     {
       "id": "BLDG-01",
@@ -557,7 +670,7 @@
       "location_id": "EG-01",
       "name": "Leuchte Technikraum EG",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-01"
+      "parent_id": "AD-EG-01"
     },
     {
       "id": "S-EG-02",
@@ -584,7 +697,7 @@
       "location_id": "EG-02",
       "name": "Leuchte Flur EG Nord",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-02"
+      "parent_id": "AD-EG-01"
     },
     {
       "id": "AD-EG-02",
@@ -623,7 +736,7 @@
       "location_id": "EG-03",
       "name": "Leuchte Büro EG 01",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-03"
+      "parent_id": "AD-EG-02"
     },
     {
       "id": "S-EG-04",
@@ -650,7 +763,7 @@
       "location_id": "EG-04",
       "name": "Leuchte Flur EG Süd",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-04"
+      "parent_id": "AD-EG-02"
     },
     {
       "id": "AD-EG-03",
@@ -689,7 +802,7 @@
       "location_id": "EG-05",
       "name": "Leuchte Teeküche EG",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-05"
+      "parent_id": "AD-EG-03"
     },
     {
       "id": "S-EG-06",
@@ -716,7 +829,7 @@
       "location_id": "EG-06",
       "name": "Leuchte Empfang",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-06"
+      "parent_id": "AD-EG-03"
     },
     {
       "id": "AD-EG-04",
@@ -755,7 +868,7 @@
       "location_id": "EG-07",
       "name": "Leuchte Kopierraum EG",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-07"
+      "parent_id": "AD-EG-04"
     },
     {
       "id": "S-EG-08",
@@ -782,7 +895,7 @@
       "location_id": "EG-08",
       "name": "Leuchte Besprechung EG A",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-08"
+      "parent_id": "AD-EG-04"
     },
     {
       "id": "AD-EG-05",
@@ -821,7 +934,7 @@
       "location_id": "EG-09",
       "name": "Leuchte Besprechung EG B",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-09"
+      "parent_id": "AD-EG-05"
     },
     {
       "id": "S-EG-10",
@@ -848,7 +961,7 @@
       "location_id": "EG-10",
       "name": "Leuchte Büro EG 02",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-10"
+      "parent_id": "AD-EG-05"
     },
     {
       "id": "UV-EG-02",
@@ -982,7 +1095,7 @@
       "location_id": "EG-11",
       "name": "Leuchte Büro EG 03",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-11"
+      "parent_id": "AD-EG-06"
     },
     {
       "id": "S-EG-12",
@@ -1009,7 +1122,7 @@
       "location_id": "EG-12",
       "name": "Leuchte Büro EG 04",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-12"
+      "parent_id": "AD-EG-06"
     },
     {
       "id": "AD-EG-07",
@@ -1048,7 +1161,7 @@
       "location_id": "EG-13",
       "name": "Leuchte Büro EG 05",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-13"
+      "parent_id": "AD-EG-07"
     },
     {
       "id": "S-EG-14",
@@ -1075,7 +1188,7 @@
       "location_id": "EG-14",
       "name": "Leuchte Büro EG 06",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-14"
+      "parent_id": "AD-EG-07"
     },
     {
       "id": "AD-EG-08",
@@ -1114,7 +1227,7 @@
       "location_id": "EG-15",
       "name": "Leuchte Büro EG 07",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-15"
+      "parent_id": "AD-EG-08"
     },
     {
       "id": "S-EG-16",
@@ -1141,7 +1254,7 @@
       "location_id": "EG-16",
       "name": "Leuchte Büro EG 08",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-16"
+      "parent_id": "AD-EG-08"
     },
     {
       "id": "AD-EG-09",
@@ -1180,7 +1293,7 @@
       "location_id": "EG-17",
       "name": "Leuchte Büro EG 09",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-17"
+      "parent_id": "AD-EG-09"
     },
     {
       "id": "S-EG-18",
@@ -1207,7 +1320,7 @@
       "location_id": "EG-18",
       "name": "Leuchte Büro EG 10",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-18"
+      "parent_id": "AD-EG-09"
     },
     {
       "id": "AD-EG-10",
@@ -1246,7 +1359,7 @@
       "location_id": "EG-19",
       "name": "Leuchte Büro EG 11",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-19"
+      "parent_id": "AD-EG-10"
     },
     {
       "id": "S-EG-20",
@@ -1273,7 +1386,7 @@
       "location_id": "EG-20",
       "name": "Leuchte Büro EG 12",
       "symbol": "elt.light",
-      "parent_id": "SW-EG-20"
+      "parent_id": "AD-EG-10"
     },
     {
       "id": "UV-OG-01",
@@ -1407,7 +1520,7 @@
       "location_id": "OG-01",
       "name": "Leuchte Technikraum OG",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-01"
+      "parent_id": "AD-OG-02"
     },
     {
       "id": "S-OG-02",
@@ -1434,7 +1547,7 @@
       "location_id": "OG-02",
       "name": "Leuchte Flur OG Nord",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-02"
+      "parent_id": "AD-OG-02"
     },
     {
       "id": "AD-OG-03",
@@ -1473,7 +1586,7 @@
       "location_id": "OG-05",
       "name": "Leuchte Flur OG Süd",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-05"
+      "parent_id": "AD-OG-03"
     },
     {
       "id": "S-OG-06",
@@ -1500,7 +1613,7 @@
       "location_id": "OG-06",
       "name": "Leuchte Teeküche OG",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-06"
+      "parent_id": "AD-OG-03"
     },
     {
       "id": "AD-OG-04",
@@ -1539,7 +1652,7 @@
       "location_id": "OG-07",
       "name": "Leuchte Besprechung OG 2",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-07"
+      "parent_id": "AD-OG-04"
     },
     {
       "id": "S-OG-08",
@@ -1566,7 +1679,7 @@
       "location_id": "OG-08",
       "name": "Leuchte Besprechung OG 3",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-08"
+      "parent_id": "AD-OG-04"
     },
     {
       "id": "AD-OG-05",
@@ -1605,7 +1718,7 @@
       "location_id": "OG-09",
       "name": "Leuchte Büro OG 02",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-09"
+      "parent_id": "AD-OG-05"
     },
     {
       "id": "S-OG-10",
@@ -1632,7 +1745,7 @@
       "location_id": "OG-10",
       "name": "Leuchte Büro OG 03",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-10"
+      "parent_id": "AD-OG-05"
     },
     {
       "id": "AD-OG-01",
@@ -1710,7 +1823,7 @@
       "location_id": "OG-03",
       "name": "Leuchte Büro OG",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-03"
+      "parent_id": "AD-OG-01"
     },
     {
       "id": "SW-OG-04",
@@ -1728,7 +1841,7 @@
       "location_id": "OG-04",
       "name": "Leuchte Besprechung OG",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-04"
+      "parent_id": "AD-OG-01"
     },
     {
       "id": "UV-OG-02",
@@ -1862,7 +1975,7 @@
       "location_id": "OG-11",
       "name": "Leuchte Büro OG 04",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-11"
+      "parent_id": "AD-OG-06"
     },
     {
       "id": "S-OG-12",
@@ -1889,7 +2002,7 @@
       "location_id": "OG-12",
       "name": "Leuchte Büro OG 05",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-12"
+      "parent_id": "AD-OG-06"
     },
     {
       "id": "AD-OG-07",
@@ -1928,7 +2041,7 @@
       "location_id": "OG-13",
       "name": "Leuchte Büro OG 06",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-13"
+      "parent_id": "AD-OG-07"
     },
     {
       "id": "S-OG-14",
@@ -1955,7 +2068,7 @@
       "location_id": "OG-14",
       "name": "Leuchte Büro OG 07",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-14"
+      "parent_id": "AD-OG-07"
     },
     {
       "id": "AD-OG-08",
@@ -1994,7 +2107,7 @@
       "location_id": "OG-15",
       "name": "Leuchte Büro OG 08",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-15"
+      "parent_id": "AD-OG-08"
     },
     {
       "id": "S-OG-16",
@@ -2021,7 +2134,7 @@
       "location_id": "OG-16",
       "name": "Leuchte Büro OG 09",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-16"
+      "parent_id": "AD-OG-08"
     },
     {
       "id": "AD-OG-09",
@@ -2060,7 +2173,7 @@
       "location_id": "OG-17",
       "name": "Leuchte Büro OG 10",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-17"
+      "parent_id": "AD-OG-09"
     },
     {
       "id": "S-OG-18",
@@ -2087,7 +2200,7 @@
       "location_id": "OG-18",
       "name": "Leuchte Büro OG 11",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-18"
+      "parent_id": "AD-OG-09"
     },
     {
       "id": "AD-OG-10",
@@ -2126,7 +2239,7 @@
       "location_id": "OG-19",
       "name": "Leuchte Büro OG 12",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-19"
+      "parent_id": "AD-OG-10"
     },
     {
       "id": "S-OG-20",
@@ -2153,7 +2266,7 @@
       "location_id": "OG-20",
       "name": "Leuchte Büro OG 13",
       "symbol": "elt.light",
-      "parent_id": "SW-OG-20"
+      "parent_id": "AD-OG-10"
     },
     {
       "id": "BMZ-01",

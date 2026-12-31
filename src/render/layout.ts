@@ -1,4 +1,4 @@
-import { NODE_TYPES, SYSTEMS } from '../domain/types';
+import { resolveProjectDefinitions } from '../domain/definitions';
 import type { Project } from '../domain/types';
 import { computeAspect2dLayout } from './layout-aspect2d';
 import { computeOrtLayout } from './layout-ort';
@@ -27,10 +27,11 @@ export {
 export { chooseAutoLayout, layoutFitScore, resolveDirection, roleLabel } from './layout-technik';
 export { resolveTargetAspect } from './layout-aspect2d';
 
-/** Standardfilter: alle Gewerke, Elementtypen und Geschosse sichtbar. */
+/** Standardfilter: alle definierten Gewerke, Elementtypen und Geschosse sichtbar. */
 export function createDefaultFilters(project: Project): DiagramFilters {
-  const systems = Object.fromEntries(SYSTEMS.map((system) => [system, true])) as DiagramFilters['systems'];
-  const types = Object.fromEntries(NODE_TYPES.map((type) => [type, true])) as DiagramFilters['types'];
+  const defs = resolveProjectDefinitions(project);
+  const systems = Object.fromEntries(defs.systems.map((system) => [system.id, true])) as DiagramFilters['systems'];
+  const types = Object.fromEntries(defs.nodeTypes.map((type) => [type.id, true])) as DiagramFilters['types'];
   const floors: Record<string, boolean> = {};
   for (const space of project.spaces) {
     if (space.kind === 'floor') floors[space.id] = true;

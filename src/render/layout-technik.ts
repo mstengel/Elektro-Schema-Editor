@@ -5,6 +5,7 @@ import ELK, {
   type LayoutOptions,
 } from 'elkjs/lib/elk.bundled.js';
 import { resolveNodeBmk } from '../domain/bmk';
+import { isDistributionType, resolveProjectDefinitions } from '../domain/definitions';
 import { buildSpaceIndex, spaceDisplayName, spaceLocationLabel } from '../domain/spaces';
 import type { Edge, Project, ProjectNode, Space } from '../domain/types';
 import {
@@ -698,10 +699,12 @@ async function computeTechnikLayoutDirected(
   // die übrigen Ringgeräte werden als kompakte, umbrochene Kette expandiert.
   // Mehrere Ringe dürfen sich denselben Anker teilen; nur Ringgeräte ohne
   // Verbindungen außerhalb ihres Rings werden in die Kette übernommen.
+  const defs = resolveProjectDefinitions(project);
   const ringCandidates = detectRings(
     visibleEdges.filter((edge) => edge.ring_id),
     activeSystem,
     visibleNodesById,
+    (node) => isDistributionType(defs, node.type),
   );
   const incidentEdgeIds = new Map<string, string[]>();
   for (const edge of visibleEdges) {

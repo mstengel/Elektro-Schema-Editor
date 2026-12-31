@@ -692,10 +692,10 @@ describe('SVG-Diagrammrenderer: Flächenansicht (aspect2d)', () => {
     expect(count(html, /data-entity="edge"/g)).toBe(146);
     expect(count(html, /<g class="edge-label /g)).toBe(146);
 
-    // 65 Strukturkarten (HVP, 4 UV, 20 AD, 40 SWITCH) tragen Badge + Toggle.
-    expect(count(html, /class="structure-bar"/g)).toBe(65);
-    expect(count(html, /class="structure-badge"/g)).toBe(65);
-    expect(count(html, /class="collapse-toggle collapse-toggle--collapse"/g)).toBe(65);
+    // 25 Strukturkarten (HVP, 4 UV, 20 AD) tragen Badge + Toggle.
+    expect(count(html, /class="structure-bar"/g)).toBe(25);
+    expect(count(html, /class="structure-badge"/g)).toBe(25);
+    expect(count(html, /class="collapse-toggle collapse-toggle--collapse"/g)).toBe(25);
     expect(count(html, /class="structure-bar"/g)).toBe(
       count(html, /node-leaf--structure/g),
     );
@@ -805,10 +805,9 @@ describe('SVG-Diagrammrenderer: Flächenansicht (aspect2d)', () => {
   it('zeigt zugeklappte Strukturkarten kompakt mit Aufklapp-Pfeil statt Badge', () => {
     const uvHtml = render(collapsedUvAspect);
     expect(uvHtml).not.toContain('data-node-id="S-EG-01"');
-    // 5 AD + 10 SWITCH unterhalb der UV verschwinden; UV zeigt eingeklappt
-    // keine Struktur-Leiste, die übrigen Bereiche schon (1 HVP + 3 UV +
-    // 15 AD + 30 SWITCH = 49).
-    expect(count(uvHtml, /class="structure-bar"/g)).toBe(49);
+    // 5 AD unterhalb der UV verschwinden; UV zeigt eingeklappt keine
+    // Struktur-Leiste, die übrigen Bereiche schon (1 HVP + 3 UV + 15 AD = 19).
+    expect(count(uvHtml, /class="structure-bar"/g)).toBe(19);
     expect(count(uvHtml, /class="collapse-toggle collapse-toggle--expand"/g)).toBe(1);
     const uv = nodeMarkup(uvHtml, 'UV-EG-01');
     expect(uv).toContain('node-leaf--collapsed node-leaf--structure');

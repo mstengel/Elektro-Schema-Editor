@@ -3,8 +3,10 @@ import { countBySeverity, type ValidationIssue } from '../domain/issues';
 import { buildSpaceIndex, spaceDisplayName, spaceLocationLabel, spacePathLabel } from '../domain/spaces';
 import { computeProjectStats } from '../domain/stats';
 import type { SymbolManifest, SymbolTableRow, SymbolTableStatus } from '../domain/symbols';
-import { SYSTEMS, type Project, type System } from '../domain/types';
+import { resolveProjectDefinitions } from '../domain/definitions';
+import type { Project } from '../domain/types';
 import type { ProjectAnalysis } from '../domain/validation';
+import { systemPillHtml } from './system-pill';
 
 export interface DashboardModel {
   analysis: ProjectAnalysis;
@@ -24,12 +26,6 @@ function escapeHtml(value: unknown): string {
 
 function formatNumber(value: number): string {
   return value.toLocaleString('de-DE', { maximumFractionDigits: 2 });
-}
-
-function systemPill(system: System | string | null): string {
-  if (!system) return '<span class="pill pill-neutral">—</span>';
-  const cls = `system-${system.toLowerCase()}`;
-  return `<span class="pill ${cls}">${escapeHtml(system)}</span>`;
 }
 
 function severityLabel(severity: ValidationIssue['severity']): string {
@@ -104,6 +100,7 @@ function renderSpaceTree(project: Project): string {
 }
 
 function renderTreeNode(
+  project: Project,
   node: ProjectTreeNode,
   resolved: ProjectAnalysis['resolved'],
   roomLabels: ReadonlyMap<string, string>,
@@ -114,14 +111,14 @@ function renderTreeNode(
     info?.tagSource === 'derived' ? '<span class="mini-tag" title="automatisch abgeleitet">auto</span>' : '';
   const childHtml =
     node.children.length > 0
-      ? `<ul>${node.children.map((child) => renderTreeNode(child, resolved, roomLabels)).join('')}</ul>`
+      ? `<ul>${node.children.map((child) => renderTreeNode(project, child, resolved, roomLabels)).join('')}</ul>`
       : '';
   return `
     <li class="tree-item">
       <div class="tree-row" style="--depth:${node.depth}">
         <span class="node-id">${escapeHtml(node.node.id)}</span>
         <span class="badge type-badge">${escapeHtml(node.node.type)}</span>
-        ${systemPill(node.node.system)}
+        ${systemPillHtml(project, node.node.system)}
         <span class="node-name">${escapeHtml(node.node.name ?? '')}</span>
         <span class="node-meta mono" title="Raum">${escapeHtml(roomLabels.get(node.node.location_id) ?? node.node.location_id)}</span>
         <span class="node-meta mono">${escapeHtml(tag)} ${tagMarker}</span>
@@ -136,16 +133,22 @@ function renderTechnicalTrees(project: Project, analysis: ProjectAnalysis): stri
   for (const space of project.spaces) {
     roomLabels.set(space.id, spaceLocationLabel(space));
   }
-  const sections = SYSTEMS.filter((system) => project.nodes.some((node) => node.system === system))
+  const defs = resolveProjectDefinitions(project);
+  const systemIds = defs.systems.map((system) => system.id);
+  for (const node of project.nodes) {
+    if (!systemIds.includes(node.system)) systemIds.push(node.system);
+  }
+  const sections = systemIds
+    .filter((system) => project.nodes.some((node) => node.system === system))
     .map((system) => {
       const tree = buildNodeTree(project, system);
       const count = project.nodes.filter((node) => node.system === system).length;
       return `<div class="tech-tree-group">
-        <h3 class="tech-tree-title">${systemPill(system)} <span class="muted">${count} Geräte · technische Baugruppen (parent_id innerhalb des Gewerks)</span></h3>
+        <h3 class="tech-tree-title">${systemPillHtml(project, system)} <span class="muted">${count} Geräte · technische Baugruppen (parent_id innerhalb des Gewerks)</span></h3>
         ${
           tree.length > 0
             ? `<div class="tree-wrap"><ul class="tree-root">${tree
-                .map((node) => renderTreeNode(node, analysis.resolved, roomLabels))
+                .map((node) => renderTreeNode(project, node, analysis.resolved, roomLabels))
                 .join('')}</ul></div>`
             : '<p class="panel-hint">Keine Geräte in diesem Gewerk.</p>'
         }
@@ -157,6 +160,7 @@ function renderTechnicalTrees(project: Project, analysis: ProjectAnalysis): stri
 }
 
 function renderStats(project: Project, symbolRows: SymbolTableRow[]): string {
+  const defs = resolveProjectDefinitions(project);
   const stats = computeProjectStats(project);
   const missingSymbols = symbolRows.filter((row) => row.tableStatus === 'missing').length;
   const unusedSymbols = symbolRows.filter((row) => row.tableStatus === 'unused').length;
@@ -184,18 +188,22 @@ function renderStats(project: Project, symbolRows: SymbolTableRow[]): string {
     </section>
     <section class="panel">
       <h2>Verteilung nach Gewerk</h2>
-      <div class="system-bars">
-        ${(['ELT', 'GMA', 'GA', 'BRAND', 'COMMON'] as const)
-          .map((system) => {
-            const nodeCount = stats.nodesBySystem[system];
-            const edgeCount = stats.edgesBySystem[system];
+      ${
+        defs.systems.length === 0
+          ? '<p class="panel-hint">Keine Gewerke definiert.</p>'
+          : `<div class="system-bars">
+        ${defs.systems
+          .map((def) => {
+            const nodeCount = stats.nodesBySystem[def.id] ?? 0;
+            const edgeCount = stats.edgesBySystem[def.id] ?? 0;
             return `<div class="system-bar-row">
-              ${systemPill(system)}
+              ${systemPillHtml(project, def.id)}
               <span class="system-counts"><strong>${nodeCount}</strong> Geräte · <strong>${edgeCount}</strong> Kabel</span>
             </div>`;
           })
           .join('')}
-      </div>
+      </div>`
+      }
     </section>`;
 }
 
@@ -231,10 +239,10 @@ function renderEdges(project: Project): string {
                   <td class="mono">${escapeHtml(edge.from_port ?? '—')}</td>
                   <td class="mono">${escapeHtml(edge.to)}</td>
                   <td class="mono">${escapeHtml(edge.to_port ?? '—')}</td>
-                  <td>${systemPill(edge.system)}</td>
+                  <td>${systemPillHtml(project, edge.system)}</td>
                   <td>${escapeHtml(edge.role ?? '—')}</td>
                   <td>${edge.ring_id ? `<span class="badge ring-badge">${escapeHtml(edge.ring_id)}</span>` : '<span class="muted">—</span>'}</td>
-                  <td>${isInterface && from && to ? `${systemPill(from.system)} → ${systemPill(to.system)}` : '<span class="muted">—</span>'}</td>
+                  <td>${isInterface && from && to ? `${systemPillHtml(project, from.system)} → ${systemPillHtml(project, to.system)}` : '<span class="muted">—</span>'}</td>
                   <td class="mono">${escapeHtml(edge.cable_type)}</td>
                   <td class="num">${formatNumber(edge.length_m)}</td>
                   <td class="num">${typeof reserve === 'number' ? `${formatNumber(reserve)} %` : '—'}</td>
@@ -252,7 +260,7 @@ function symbolStatusBadge(status: SymbolTableStatus): string {
   return `<span class="badge symbol-${status}">${label}</span>`;
 }
 
-function renderSymbols(symbolRows: SymbolTableRow[], manifest: SymbolManifest | null): string {
+function renderSymbols(project: Project, symbolRows: SymbolTableRow[], manifest: SymbolManifest | null): string {
   if (!manifest) {
     return `
       <section class="panel">
@@ -281,7 +289,7 @@ function renderSymbols(symbolRows: SymbolTableRow[], manifest: SymbolManifest | 
                 (row) => `<tr class="${row.tableStatus === 'missing' ? 'row-warn' : ''}">
                   <td>${symbolStatusBadge(row.tableStatus)}</td>
                   <td class="mono">${escapeHtml(row.id)}</td>
-                  <td>${row.system ? systemPill(row.system) : '<span class="muted">—</span>'}</td>
+                  <td>${row.system ? systemPillHtml(project, row.system) : '<span class="muted">—</span>'}</td>
                   <td>${escapeHtml(row.label)}</td>
                   <td class="mono">${escapeHtml(row.en81346_class ?? '—')}</td>
                   <td class="num">${row.usageCount}</td>
@@ -401,7 +409,7 @@ export function renderDashboard(root: HTMLElement, model: DashboardModel): void 
             </section>
 
             ${renderEdges(project)}
-            ${renderSymbols(symbolRows, manifest)}
+            ${renderSymbols(project, symbolRows, manifest)}
             ${renderBmkTable(project, analysis)}
           `
           : ''

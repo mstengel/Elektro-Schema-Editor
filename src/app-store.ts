@@ -1,5 +1,6 @@
 import { stringify as stringifyYaml } from 'yaml';
-import { getExpectedNodeClass, getExpectedPortClass } from './domain/en81346';
+import { expectedNodeClass, resolveProjectDefinitions } from './domain/definitions';
+import { getExpectedPortClass } from './domain/en81346';
 import { createEmptyProject } from './domain/model-commands';
 import type { SourceFormat } from './domain/parse';
 import { serializeManifest } from './domain/reports';
@@ -39,6 +40,8 @@ export interface ProjectStoreOptions {
   baseManifest: SymbolManifest | null;
   manifestError: string | null;
   symbolStore: SymbolAssetStore;
+  /** Optionaler Beispieldatensatz, der per „Beispieldaten laden“ ins Projekt kommt. */
+  example?: { text: string; format: SourceFormat };
 }
 
 export interface SymbolUploadMeta {
@@ -130,6 +133,7 @@ export class ProjectStore {
   private readonly originalFormat: SourceFormat;
   private readonly baseManifest: SymbolManifest | null;
   private readonly manifestError: string | null;
+  private readonly example: { text: string; format: SourceFormat } | null;
   private readonly uploads = new Map<string, LocalSymbolUpload>();
   private readonly listeners = new Set<() => void>();
   private readonly undoStack: HistoryEntry[] = [];
@@ -155,6 +159,7 @@ export class ProjectStore {
     this.sourceFormat = options.format;
     this.baseManifest = options.baseManifest;
     this.manifestError = options.manifestError;
+    this.example = options.example ?? null;
     this.symbolStore = options.symbolStore;
     this.validAnalysis = options.analysis;
     this.draftAnalysis = options.analysis;
@@ -243,6 +248,29 @@ export class ProjectStore {
 
   get hasOriginalSource(): boolean {
     return this.originalText.trim().length > 0;
+  }
+
+  get hasExample(): boolean {
+    return this.example !== null;
+  }
+
+  /** Lädt die mitgelieferten Beispieldaten als normalen, widerrufbaren Schritt. */
+  loadExample(): ProjectAnalysis {
+    if (!this.example) {
+      return {
+        valid: false,
+        project: null,
+        issues: [
+          {
+            severity: 'error',
+            code: 'EXAMPLE_MISSING',
+            message: 'Es sind keine Beispieldaten hinterlegt.',
+          },
+        ],
+        resolved: null,
+      };
+    }
+    return this.importProject(this.example.text, this.example.format, 'Beispieldaten laden');
   }
 
   /** Symbol-Assets, die aktuell wirklich geladen sind (Canvas-fähig). */
@@ -340,12 +368,16 @@ export class ProjectStore {
    * Importiert einen vollständigen Projekttext (YAML/JSON). Nur ein gültiges
    * Projekt ersetzt das Arbeitsmodell; bei Fehlern bleibt der Stand unverändert.
    */
-  importProject(text: string, format: SourceFormat = this.sourceFormat): ProjectAnalysis {
+  importProject(
+    text: string,
+    format: SourceFormat = this.sourceFormat,
+    undoLabel = 'Projekt importieren',
+  ): ProjectAnalysis {
     const analysis = this.analyze(text, format);
     if (!analysis.valid || !analysis.project) return analysis;
     const nextModel = cloneProject(analysis.project);
     if (!sameProject(nextModel, this.currentModel)) {
-      this.pushUndo('Projekt importieren', this.currentModel);
+      this.pushUndo(undoLabel, this.currentModel);
     }
     this.currentModel = nextModel;
     this.modelAnalysis = analysis;
@@ -495,9 +527,10 @@ export class ProjectStore {
       };
     }
     const project = this.validAnalysis.project;
+    const defs = project ? resolveProjectDefinitions(project) : null;
     let usageSystem: System | undefined;
     let usageClass: string | undefined;
-    if (project) {
+    if (project && defs) {
       for (const node of project.nodes) {
         if (node.symbol !== symbolId) {
           for (const port of node.ports ?? []) {
@@ -509,13 +542,13 @@ export class ProjectStore {
           }
         } else {
           usageSystem = node.system;
-          usageClass = getExpectedNodeClass(node.type) ?? undefined;
+          usageClass = expectedNodeClass(defs, node.type) ?? undefined;
         }
         if (usageSystem) break;
       }
     }
     return {
-      system: usageSystem ?? meta?.system ?? 'COMMON',
+      system: usageSystem ?? meta?.system ?? defs?.systems[0]?.id ?? 'ALLGEMEIN',
       label: meta?.label ?? symbolId,
       en81346Class: usageClass ?? meta?.classLetter ?? 'A',
     };

@@ -1,4 +1,5 @@
 import { resolveNodeBmk } from '../domain/bmk';
+import { isDistributionType, resolveProjectDefinitions } from '../domain/definitions';
 import { buildSpaceIndex } from '../domain/spaces';
 import type { Edge, Project, ProjectNode, Space, System } from '../domain/types';
 import {
@@ -1594,10 +1595,12 @@ export function computeAspect2dLayout(project: Project, options: DiagramLayoutOp
   // Ringe erkennen und validieren (wie im klassischen Pfad).
   const visibleNodesById = new Map<string, ProjectNode>();
   for (const node of ordered) visibleNodesById.set(node.id, node);
+  const defs = resolveProjectDefinitions(project);
   const ringCandidates = detectRings(
     uniqueVisibleEdges.filter((edge) => edge.ring_id),
     options.system,
     visibleNodesById,
+    (node) => isDistributionType(defs, node.type),
   ).sort((a, b) => cmpStr(a.id, b.id));
   const incidentEdgeIds = new Map<string, string[]>();
   for (const edge of uniqueVisibleEdges) {

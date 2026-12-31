@@ -1,0 +1,111 @@
+{
+  "version": "1.0",
+  "note": "Startkatalog für projektbezogene Knotentypen. Einträge sind Vorlagen; ein Projekt speichert seine eigenen Definitionen und ist nicht an diesen Katalog gebunden.",
+  "types": [
+    {
+      "id": "HVP",
+      "label": "Hauptverteilung",
+      "role": "distribution",
+      "id_prefix": "HVP",
+      "en81346_class": "A"
+    },
+    {
+      "id": "UV",
+      "label": "Unterverteilung",
+      "role": "distribution",
+      "id_prefix": "UV",
+      "en81346_class": "A"
+    },
+    {
+      "id": "METER",
+      "label": "Zähler / Messgerät",
+      "role": "field",
+      "id_prefix": "Z",
+      "en81346_class": "P"
+    },
+    {
+      "id": "SMGW",
+      "label": "Smart-Meter-Gateway",
+      "role": "distribution",
+      "id_prefix": "SMGW",
+      "en81346_class": "A"
+    },
+    {
+      "id": "AD",
+      "label": "Abzweigdose / Baugruppe",
+      "role": "distribution",
+      "id_prefix": "AD",
+      "en81346_class": "A"
+    },
+    {
+      "id": "SOCKET",
+      "label": "Steckdose",
+      "role": "field",
+      "id_prefix": "S",
+      "en81346_class": "X"
+    },
+    {
+      "id": "SWITCH",
+      "label": "Schalter",
+      "role": "field",
+      "id_prefix": "SW",
+      "en81346_class": "Q"
+    },
+    {
+      "id": "LIGHT",
+      "label": "Leuchte",
+      "role": "field",
+      "id_prefix": "L",
+      "en81346_class": "E"
+    },
+    {
+      "id": "SENSOR",
+      "label": "Sensor / Melder",
+      "role": "field",
+      "id_prefix": "SENS",
+      "en81346_class": "B"
+    },
+    {
+      "id": "CONTROLLER",
+      "label": "Controller / Steuerung",
+      "role": "distribution",
+      "id_prefix": "CTRL",
+      "en81346_class": "A"
+    },
+    {
+      "id": "DETECTOR",
+      "label": "Melder",
+      "role": "field",
+      "id_prefix": "MEL",
+      "en81346_class": "B"
+    },
+    {
+      "id": "BMZ",
+      "label": "Brandmeldezentrale",
+      "role": "distribution",
+      "id_prefix": "BMZ",
+      "en81346_class": "A"
+    },
+    {
+      "id": "VERTEILER",
+      "label": "Verteiler / Baugruppe",
+      "role": "distribution",
+      "id_prefix": "VT",
+      "en81346_class": "A"
+    },
+    {
+      "id": "STEUERUNG",
+      "label": "Steuerung / Zentrale",
+      "role": "distribution",
+      "id_prefix": "ST",
+      "en81346_class": "A"
+    },
+    {
+      "id": "FELDGERAET",
+      "label": "Feldgerät",
+      "role": "field",
+      "id_prefix": "FG",
+      "en81346_class": "B"
+    }
+  ]
+}

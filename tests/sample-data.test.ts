@@ -152,10 +152,14 @@ describe('Beispieldatensatz (Schema v2, 40 Räume)', () => {
     expect(adEg1.children.map((child) => child.node.id)).toEqual([
       'S-EG-01',
       'SW-EG-01',
+      'L-EG-01',
       'S-EG-02',
       'SW-EG-02',
+      'L-EG-02',
     ]);
-    expect(adEg1.children[1]!.children.map((child) => child.node.id)).toEqual(['L-EG-01']);
+    // Schalter sind Feldgeräte (Rolle field) und tragen keine technischen Kinder.
+    expect(adEg1.children[1]!.children).toEqual([]);
+    expect(adEg1.children[2]!.node).toMatchObject({ id: 'L-EG-01', type: 'LIGHT', parent_id: 'AD-EG-01' });
     const specialAd = uvOg1.children[4]!;
     expect(specialAd.node).toMatchObject({ id: 'AD-OG-01', type: 'AD' });
     expect(specialAd.children.map((child) => child.node.id)).toEqual([
@@ -164,10 +168,11 @@ describe('Beispieldatensatz (Schema v2, 40 Räume)', () => {
       'S-OG-04-1',
       'S-OG-04-2',
       'SW-OG-03',
+      'L-OG-03',
       'SW-OG-04',
+      'L-OG-04',
     ]);
-    expect(specialAd.children[4]!.children.map((child) => child.node.id)).toEqual(['L-OG-03']);
-    expect(specialAd.children[5]!.children.map((child) => child.node.id)).toEqual(['L-OG-04']);
+    expect(specialAd.children.slice(4).every((child) => child.children.length === 0)).toBe(true);
     expect(
       [...hvp.children, ...uvEg1.children, ...specialAd.children].every(
         (child) => child.node.system === 'ELT',

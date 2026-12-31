@@ -29,7 +29,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "minLength": 1, "pattern": "\\S" },
-        "system": { "enum": ["ELT", "GMA", "GA", "BRAND", "COMMON"] },
+        "system": { "type": "string", "minLength": 1, "pattern": "\\S" },
         "label": { "type": "string", "minLength": 1, "pattern": "\\S" },
         "en81346_class": { "type": "string", "pattern": "^[A-Z]$" },
         "norm_ref": { "type": ["string", "null"] },

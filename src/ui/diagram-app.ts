@@ -1,19 +1,17 @@
 import './diagram.css';
 import { formatBmkTag, resolveNodeBmk } from '../domain/bmk';
+import { isDistributionType, resolveProjectDefinitions } from '../domain/definitions';
 import { getClassLabel, getExpectedPortClass } from '../domain/en81346';
 import { buildSpaceIndex, spaceDisplayName, spacePathLabel } from '../domain/spaces';
 import type { SymbolEntry, SymbolManifest } from '../domain/symbols';
-import {
-  DISPLAY_SYSTEMS,
-  NODE_TYPES,
-  SYSTEMS,
-  type Edge,
-  type NodeType,
-  type Port,
-  type Project,
-  type ProjectNode,
-  type Space,
-  type System,
+import type {
+  Edge,
+  NodeType,
+  Port,
+  Project,
+  ProjectNode,
+  Space,
+  System,
 } from '../domain/types';
 import type { ProjectAnalysis } from '../domain/validation';
 import { escapeAttribute, escapeHtml, formatDecimal } from '../render/escape';
@@ -31,6 +29,7 @@ import {
   type ViewMode,
 } from '../render/layout';
 import { renderDiagramViewport, renderSymbolSlot, type DiagramSelection, type ViewportTransform } from '../render/svg';
+import { systemStyleFor } from '../render/palette';
 import { fitLayoutToCanvas, MIN_ZOOM } from '../render/viewport';
 import {
   effectiveSymbolId,
@@ -39,6 +38,7 @@ import {
   type SymbolAssetStore,
   type SymbolDisplay,
 } from '../render/symbols';
+import { systemCssClass, systemPillHtml } from './system-pill';
 
 export interface DiagramAppContext {
   analysis: ProjectAnalysis;
@@ -93,10 +93,6 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function systemPill(system: System | string): string {
-  return `<span class="pill system-${escapeAttribute(system.toLowerCase())}">${escapeHtml(system)}</span>`;
-}
-
 function formatAttrValue(value: unknown): string {
   if (value === null || value === undefined) return '—';
   if (typeof value === 'number') return Number.isFinite(value) ? formatDecimal(value, 4) : String(value);
@@ -126,10 +122,6 @@ function attrSection(attrs: Record<string, unknown> | undefined, title: string):
   </section>`;
 }
 
-function isDisplaySystem(system: string): system is System {
-  return (DISPLAY_SYSTEMS as readonly string[]).includes(system);
-}
-
 export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): () => void {
   const maybeProject = context.analysis.project;
   if (!maybeProject) {
@@ -142,6 +134,12 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
     return () => undefined;
   }
   const project: Project = maybeProject;
+  const defs = resolveProjectDefinitions(project);
+  const systemDefs = defs.systems;
+  const isKnownSystem = (system: string): boolean => defs.systemById.has(system);
+  const systemLabel = (system: string): string => defs.systemById.get(system)?.label?.trim() || system;
+  const typeLabel = (type: string): string => defs.nodeTypeById.get(type)?.label?.trim() || type;
+  const systemPill = (system: string | null | undefined): string => systemPillHtml(project, system);
 
   const { manifest, manifestIndex, symbolStore, analysis } = context;
 
@@ -187,23 +185,27 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
   const collapsibleIds = new Set(project.nodes.filter((node) => hasChildren(node.id)).map((node) => node.id));
   const distributorIdsBySystem = new Map<System, string[]>();
   for (const node of project.nodes) {
-    if ((node.type === 'HVP' || node.type === 'UV' || node.type === 'AD' || node.type === 'BMZ' || node.type === 'CONTROLLER') && hasChildren(node.id)) {
+    if (isDistributionType(defs, node.type) && hasChildren(node.id)) {
       const list = distributorIdsBySystem.get(node.system) ?? [];
       list.push(node.id);
       distributorIdsBySystem.set(node.system, list);
     }
   }
 
-  const systemCounts = Object.fromEntries(SYSTEMS.map((system) => [system, 0])) as Record<System, number>;
+  const systemCounts: Record<System, number> = Object.fromEntries(
+    systemDefs.map((system) => [system.id, 0]),
+  );
   const typeCounts = new Map<NodeType, number>();
   for (const node of project.nodes) {
-    systemCounts[node.system] += 1;
+    systemCounts[node.system] = (systemCounts[node.system] ?? 0) + 1;
     typeCounts.set(node.type, (typeCounts.get(node.type) ?? 0) + 1);
   }
-  const edgeCountBySystem = Object.fromEntries(SYSTEMS.map((system) => [system, 0])) as Record<System, number>;
+  const edgeCountBySystem: Record<System, number> = Object.fromEntries(
+    systemDefs.map((system) => [system.id, 0]),
+  );
   const interfaceEdges: Edge[] = [];
   for (const edge of project.edges) {
-    edgeCountBySystem[edge.system] += 1;
+    edgeCountBySystem[edge.system] = (edgeCountBySystem[edge.system] ?? 0) + 1;
     const from = nodeById.get(edge.from);
     const to = nodeById.get(edge.to);
     if (from && to && from.system !== to.system) interfaceEdges.push(edge);
@@ -231,7 +233,9 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
 
   const state: AppState = {
     viewMode: context.initialView,
-    system: isDisplaySystem(context.initialSystem) ? context.initialSystem : 'ELT',
+    system: isKnownSystem(context.initialSystem)
+      ? context.initialSystem
+      : (systemDefs[0]?.id ?? ''),
     filters: createDefaultFilters(project),
     collapsed: new Set<string>(),
     portDetail: 'full',
@@ -371,7 +375,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
     const target = event.target as Element | null;
     const tab = target?.closest?.('[data-system-tab]');
     const system = tab?.getAttribute('data-system-tab');
-    if (system && isDisplaySystem(system)) switchSystem(system);
+    if (system && isKnownSystem(system)) switchSystem(system);
   });
 
   function paintTopbar(): void {
@@ -389,21 +393,27 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
 
   function paintSystemTabs(): void {
     systemTabs.classList.toggle('is-hidden', state.viewMode !== 'technik');
-    systemTabs.innerHTML = DISPLAY_SYSTEMS.map((system) => {
-      const active = state.system === system;
-      const outgoing = new Set<string>();
-      for (const edge of interfaceEdges) {
-        const from = nodeById.get(edge.from);
-        const to = nodeById.get(edge.to);
-        if (from?.system === system && to && to.system !== system) outgoing.add(`→ ${to.system}`);
-      }
-      const note = outgoing.size > 0 ? `Schnittstellen ${[...outgoing].sort().join(' · ')}` : 'eigenständiges Gewerk';
-      return `<button type="button" role="tab" class="system-tab sys-${system}${active ? ' is-active' : ''}" data-system-tab="${system}" aria-selected="${active}">
-        <span class="system-tab-name">${escapeHtml(system)}</span>
-        <span class="system-tab-count">${systemCounts[system]} Geräte · ${edgeCountBySystem[system]} Kabel</span>
+    systemTabs.innerHTML = systemDefs
+      .map((def) => {
+        const system = def.id;
+        const active = state.system === system;
+        const outgoing = new Set<string>();
+        for (const edge of interfaceEdges) {
+          const from = nodeById.get(edge.from);
+          const to = nodeById.get(edge.to);
+          if (from?.system === system && to && to.system !== system) {
+            outgoing.add(`→ ${systemLabel(to.system)}`);
+          }
+        }
+        const note =
+          outgoing.size > 0 ? `Schnittstellen ${[...outgoing].sort().join(' · ')}` : 'eigenständiges Gewerk';
+        return `<button type="button" role="tab" class="system-tab ${systemCssClass(system)}${active ? ' is-active' : ''}" data-system-tab="${escapeAttribute(system)}" aria-selected="${active}" title="${escapeAttribute(`${system} · ${def.label || system}`)}" style="${systemStyleFor(def)}">
+        <span class="system-tab-name">${escapeHtml(def.label || system)}</span>
+        <span class="system-tab-count">${systemCounts[system] ?? 0} Geräte · ${edgeCountBySystem[system] ?? 0} Kabel</span>
         <span class="system-tab-note">${escapeHtml(note)}</span>
       </button>`;
-    }).join('');
+      })
+      .join('');
   }
 
   // ---------------------------------------------------------------------------
@@ -662,7 +672,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
   }
 
   function switchSystem(system: System): void {
-    if (!isDisplaySystem(system)) return;
+    if (!isKnownSystem(system)) return;
     if (state.system === system && state.viewMode === 'technik') return;
     state.system = system;
     state.viewMode = 'technik';
@@ -745,13 +755,13 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
       }
       case 'switch-system': {
         const value = element.getAttribute('data-value');
-        if (value && isDisplaySystem(value)) switchSystem(value);
+        if (value && isKnownSystem(value)) switchSystem(value);
         return;
       }
       case 'goto-node': {
         const nodeId = element.getAttribute('data-node-id');
         const system = element.getAttribute('data-system');
-        if (nodeId && system && isDisplaySystem(system)) goToNode(nodeId, system);
+        if (nodeId && system && isKnownSystem(system)) goToNode(nodeId, system);
         return;
       }
       case 'port-detail': {
@@ -889,19 +899,22 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
 
   function paintSidebar(): void {
     const isTechnik = state.viewMode === 'technik';
-    const presentTypes = NODE_TYPES.filter((type) => (typeCounts.get(type) ?? 0) > 0);
+    const presentTypes = [...new Set([...defs.nodeTypes.map((def) => def.id), ...project.nodes.map((node) => node.type)])].filter(
+      (type) => (typeCounts.get(type) ?? 0) > 0,
+    );
     const distributors = distributorIdsBySystem.get(state.system) ?? [];
     const systemsSection = isTechnik
       ? ''
       : `<div class="sidebar-heading">Filter <span class="sidebar-heading-note">blendet Geräte &amp; Kabel aus</span></div>
         <section class="control-section">
           <div class="control-label">Gewerke</div>
-          ${SYSTEMS.filter((system) => systemCounts[system] > 0)
-            .map((system) =>
+          ${systemDefs
+            .filter((def) => (systemCounts[def.id] ?? 0) > 0)
+            .map((def) =>
               checkboxRow(
-                `data-filter="system" data-value="${system}"`,
-                state.filters.systems[system] !== false,
-                `${systemPill(system)}<span class="check-count" title="Geräte">${systemCounts[system]}</span>`,
+                `data-filter="system" data-value="${escapeAttribute(def.id)}"`,
+                state.filters.systems[def.id] !== false,
+                `${systemPill(def.id)}<span class="check-count" title="Geräte">${systemCounts[def.id] ?? 0}</span>`,
               ),
             )
             .join('')}
@@ -925,7 +938,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
 
     sidebar.innerHTML = `
       <div class="sidebar-scroll">
-        <div class="sidebar-heading">Ansicht <span class="sidebar-heading-note">${isTechnik ? `Gewerk ${escapeHtml(state.system)}` : 'Ortsansicht'}</span></div>
+        <div class="sidebar-heading">Ansicht <span class="sidebar-heading-note">${isTechnik ? `Gewerk ${escapeHtml(systemLabel(state.system) || '—')}` : 'Ortsansicht'}</span></div>
         <section class="control-section">
           <label class="switch-row">
             <input type="checkbox" data-toggle="symbols" ${state.showSymbols ? 'checked' : ''} />
@@ -975,7 +988,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
                 checkboxRow(
                   `data-filter="type" data-value="${type}"`,
                   state.filters.types[type] !== false,
-                  `<span class="type-chip">${escapeHtml(type)}</span><span class="check-count">${typeCounts.get(type) ?? 0}</span>`,
+                  `<span class="type-chip" title="${escapeAttribute(`${type} · ${typeLabel(type)}`)}">${escapeHtml(typeLabel(type))}</span><span class="check-count">${typeCounts.get(type) ?? 0}</span>`,
                 ),
               )
               .join('')}
@@ -1062,7 +1075,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
 
     return `<section class="inspector-section">
       <h3 class="inspector-section-title">Symbol</h3>
-      <div class="symbol-block sys-${node.system}">
+      <div class="symbol-block ${systemCssClass(node.system)}" style="${systemStyleFor(defs.systemById.get(node.system))}">
         <svg class="symbol-preview" width="46" height="46" viewBox="0 0 46 46" role="img" aria-label="${escapeAttribute(display.title)}">${renderSymbolSlot(display, 0, 0, 46)}</svg>
         <div class="symbol-text">
           <div class="symbol-label">${escapeHtml(display.label)}</div>
@@ -1156,10 +1169,12 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
       <section class="inspector-section">
         <h3 class="inspector-section-title">Gewerke-Legende</h3>
         <div class="legend-list">
-          ${SYSTEMS.map(
-            (system) =>
-              `<span class="legend-item">${systemPill(system)} <span class="muted">${systemCounts[system]} Geräte · ${edgeCountBySystem[system]} Kabel</span></span>`,
-          ).join('')}
+          ${systemDefs
+            .map(
+              (def) =>
+                `<span class="legend-item">${systemPill(def.id)} <span class="muted">${systemCounts[def.id] ?? 0} Geräte · ${edgeCountBySystem[def.id] ?? 0} Kabel</span></span>`,
+            )
+            .join('')}${systemDefs.length === 0 ? '<span class="muted">Keine Gewerke definiert.</span>' : ''}
         </div>
       </section>
       <p class="hint">Symbolzuordnungen im Inspektor gelten für diese Vorschau. Dauerhaftes Bearbeiten, Symbol-Uploads mit Manifest-Export und Reports findest du über die Navigation (Editor, Symbole, Berichte).</p>
@@ -1452,6 +1467,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
       showEdgeLabels: state.showEdgeLabels,
       portDetail: state.portDetail,
       viewport: state.viewport,
+      definitions: defs,
     });
     viewportEl = svg.querySelector<SVGGElement>('#diagram-viewport');
     applyViewportTransform();
@@ -1463,6 +1479,8 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
       html = `<div class="canvas-message canvas-message--error"><strong>Layout konnte nicht berechnet werden.</strong><span>${escapeHtml(layoutError)}</span></div>`;
     } else if (!layout) {
       html = `<div class="canvas-message"><span class="spinner" aria-hidden="true"></span><span>${layoutPending ? 'Diagramm wird berechnet …' : 'Diagramm wird geladen …'}</span></div>`;
+    } else if (systemDefs.length === 0) {
+      html = `<div class="canvas-message"><strong>Noch keine Gewerke und Knotentypen definiert.</strong><span>Lege im <a href="#editor">Editor</a> Gewerke an und füge danach Betriebsmittel hinzu – oder lade dort die Beispieldaten.</span></div>`;
     } else if (layout.nodes.length === 0) {
       html = `<div class="canvas-message"><strong>Keine Geräte sichtbar.</strong><span>Passe die Filter links an oder setze sie zurück.</span><button type="button" class="btn btn-small" data-action="reset-view">Filter zurücksetzen</button></div>`;
     }
@@ -1483,7 +1501,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
     if (layout.hiddenEdgeCount > 0) hiddenParts.push(`${layout.hiddenEdgeCount} Kanten`);
     const ringText = layout.rings.length > 0 ? ` · ${layout.rings.length} Ringkette${layout.rings.length === 1 ? '' : 'n'}` : '';
     const ghostText = layout.ghostNodeIds.size > 0 ? ` · ${layout.ghostNodeIds.size} Schnittstellenkarten` : '';
-    const viewText = state.viewMode === 'technik' ? `Gewerk ${state.system}` : 'Ortsansicht';
+    const viewText = state.viewMode === 'technik' ? `Gewerk ${systemLabel(state.system)}` : 'Ortsansicht';
     status.innerHTML = `<span class="status-left"><strong>${viewText}</strong> · <strong>${layout.nodes.length - layout.ghostNodeIds.size}</strong> / ${layout.totalNodes} Geräte · <strong>${layout.edges.length}</strong> / ${layout.totalEdges} Kanten · <strong>${layout.ports.size}</strong> Ports${ringText}${ghostText}</span>
       <span class="status-right">${
         hiddenParts.length > 0 ? `${hiddenParts.join(' und ')} ausgeblendet` : 'Alle Elemente sichtbar'
@@ -1586,7 +1604,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
       lastNodeClick = null;
       const otherSystem = chip.getAttribute('data-other-system');
       const otherNode = chip.getAttribute('data-other-node');
-      if (otherSystem && isDisplaySystem(otherSystem)) {
+      if (otherSystem && isKnownSystem(otherSystem)) {
         goToNode(otherNode ?? '', otherSystem);
       }
       return;
@@ -1605,7 +1623,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
       if (entity.getAttribute('data-ghost') === 'true') {
         lastNodeClick = null;
         const otherSystem = entity.getAttribute('data-other-system');
-        if (otherSystem && isDisplaySystem(otherSystem)) goToNode(nodeId, otherSystem);
+        if (otherSystem && isKnownSystem(otherSystem)) goToNode(nodeId, otherSystem);
         return;
       }
       const now = performance.now();

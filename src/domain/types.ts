@@ -1,24 +1,12 @@
-export const SYSTEMS = ['ELT', 'GMA', 'GA', 'BRAND', 'COMMON'] as const;
-export type System = (typeof SYSTEMS)[number];
+/**
+ * Gewerke und Knotentypen sind freie, projektbezogene Bezeichner. Die App
+ * kennt nur die Struktur ihrer Definitionen, keine geschlossenen Listen.
+ */
+export type System = string;
+export type NodeType = string;
 
-export const DISPLAY_SYSTEMS = ['ELT', 'GMA', 'GA', 'BRAND'] as const;
-export type DisplaySystem = (typeof DISPLAY_SYSTEMS)[number];
-
-export const NODE_TYPES = [
-  'HVP',
-  'UV',
-  'METER',
-  'SMGW',
-  'AD',
-  'SOCKET',
-  'SWITCH',
-  'LIGHT',
-  'SENSOR',
-  'CONTROLLER',
-  'DETECTOR',
-  'BMZ',
-] as const;
-export type NodeType = (typeof NODE_TYPES)[number];
+export const NODE_TYPE_ROLES = ['distribution', 'field'] as const;
+export type NodeTypeRole = (typeof NODE_TYPE_ROLES)[number];
 
 export const SPACE_KINDS = ['building', 'floor', 'room'] as const;
 export type SpaceKind = (typeof SPACE_KINDS)[number];
@@ -28,6 +16,25 @@ export type EdgeRole = (typeof EDGE_ROLES)[number];
 
 export const PORT_DIRECTIONS = ['in', 'out', 'inout'] as const;
 export type PortDirection = (typeof PORT_DIRECTIONS)[number];
+
+/** Projektbezogenes Gewerk mit frei wählbarer Bezeichnung und Farbe. */
+export interface SystemDefinition {
+  id: System;
+  label: string;
+  /** Hex-Farbe `#RRGGBB`; daraus werden alle Darstellungsabstufungen abgeleitet. */
+  color: string;
+}
+
+/** Projektbezogener Knotentyp; `role` steuert die Strukturlogik. */
+export interface NodeTypeDefinition {
+  id: NodeType;
+  label: string;
+  role: NodeTypeRole;
+  /** Optionaler Vorschlag für neue IDs; wird nie erzwungen. */
+  id_prefix?: string;
+  /** Optionale EN-81346-Kennklasse für Qualitätshinweise. */
+  en81346_class?: string;
+}
 
 export interface Bmk {
   function?: string;
@@ -103,6 +110,13 @@ export interface ProjectMeta {
 
 export interface Project {
   meta: ProjectMeta;
+  /**
+   * Fehlt `systems`, gilt der bisherige Standardsatz (Altprojekte).
+   * Ein ausdrücklich leeres Array bedeutet: das Projekt definiert keine Gewerke.
+   */
+  systems?: SystemDefinition[];
+  /** Fehlt `node_types`, gelten die bisherigen 12 Typen (Altprojekte). */
+  node_types?: NodeTypeDefinition[];
   spaces: Space[];
   nodes: ProjectNode[];
   edges: Edge[];

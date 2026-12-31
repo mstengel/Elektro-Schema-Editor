@@ -1,9 +1,11 @@
 import { resolveNodeBmk } from '../domain/bmk';
+import type { ResolvedProjectDefinitions } from '../domain/definitions';
 import { getExpectedPortClass } from '../domain/en81346';
 import type { SymbolEntry } from '../domain/symbols';
 import type { Edge, Port, ProjectNode } from '../domain/types';
 import type { ResolvedNodeInfo } from '../domain/validation';
 import { escapeAttribute, escapeHtml, formatCoord, formatDecimal } from './escape';
+import { systemStyleFor } from './palette';
 import {
   EMBEDDED_ROW_HEIGHT,
   GROUP_BAR_HEIGHT,
@@ -55,12 +57,19 @@ export interface DiagramRenderOptions {
   showEdgeLabels: boolean;
   portDetail: PortDetail;
   viewport: ViewportTransform;
+  /** Aufgelöste Projektdefinitionen für Gewerksfarben (optional für Altaufrufer). */
+  definitions?: ResolvedProjectDefinitions;
 }
 
 interface RenderContext {
   options: DiagramRenderOptions;
   nodeDisplays: Map<string, SymbolDisplay>;
   portDisplays: Map<string, SymbolDisplay>;
+}
+
+function sysStyle(context: RenderContext, system: string | null | undefined): string {
+  const def = system ? context.options.definitions?.systemById.get(system) : undefined;
+  return ` style="${systemStyleFor(def)}"`;
 }
 
 function nodeDisplay(node: ProjectNode, context: RenderContext): SymbolDisplay {
@@ -144,7 +153,7 @@ function nodeTooltip(layoutNode: LayoutNode, tag: string, text: string): string 
   return `${name} (${node.id}) · ${node.type} · ${node.system} · Raum ${room}\n${text}\n${tag}`;
 }
 
-function interfaceFooter(layoutNode: LayoutNode, height: number): string {
+function interfaceFooter(layoutNode: LayoutNode, height: number, context: RenderContext): string {
   if (layoutNode.interfaces.length === 0) return '';
   const rowH = 18;
   const total = layoutNode.interfaces.length * rowH + 6;
@@ -154,7 +163,7 @@ function interfaceFooter(layoutNode: LayoutNode, height: number): string {
     .map((badge, index) => {
       const y = startY + index * rowH;
       const text = interfaceBadgeText(badge);
-      return `<g class="interface-chip interface-chip--${badge.direction} sys-${badge.otherNodeSystem}" data-interface-edge="${escapeAttribute(badge.edgeId)}" data-other-system="${escapeAttribute(badge.otherNodeSystem)}" data-other-node="${escapeAttribute(badge.otherNodeId)}" data-direction="${badge.direction}"${badge.portId ? ` data-port-id="${escapeAttribute(badge.portId)}"` : ''} transform="translate(8,${formatCoord(y)})" role="button">
+      return `<g class="interface-chip interface-chip--${badge.direction} sys-${badge.otherNodeSystem}" data-interface-edge="${escapeAttribute(badge.edgeId)}" data-other-system="${escapeAttribute(badge.otherNodeSystem)}" data-other-node="${escapeAttribute(badge.otherNodeId)}" data-direction="${badge.direction}"${badge.portId ? ` data-port-id="${escapeAttribute(badge.portId)}"` : ''} transform="translate(8,${formatCoord(y)})" role="button"${sysStyle(context, badge.otherNodeSystem)}>
         <title>${escapeHtml(
           `Schnittstelle ${badge.edgeId}: ${layoutNode.node.system} → ${badge.otherNodeSystem} · ${badge.otherNodeName}${badge.role ? ` (${badge.role})` : ''} – klicken, um ins Gewerk ${badge.otherNodeSystem} zu wechseln`,
         )}</title>
@@ -222,7 +231,7 @@ function renderTechnikNode(layoutNode: LayoutNode, context: RenderContext): stri
       const textX = context.options.showSymbols ? 28 : 8;
       const maxChars = Math.max(8, Math.floor((rowWidth - textX - 6) / 6.1));
       const tooltip = `${childName} (${childNode.id}) · ${childNode.type} · ${childNode.system} · Raum ${child.roomName}\nIn ${node.id} integriert\n${childTag}`;
-      return `<g class="embedded-node sys-${childNode.system}${childSelected ? ' is-selected' : ''}" data-entity="node" data-node-id="${escapeAttribute(childNode.id)}" transform="translate(${rowX},${rowY})" role="button">
+      return `<g class="embedded-node sys-${childNode.system}${childSelected ? ' is-selected' : ''}" data-entity="node" data-node-id="${escapeAttribute(childNode.id)}" transform="translate(${rowX},${rowY})" role="button"${sysStyle(context, childNode.system)}>
         <title>${escapeHtml(tooltip)}</title>
         <rect class="embedded-node-bg" width="${formatCoord(rowWidth)}" height="${EMBEDDED_ROW_HEIGHT}" rx="6"/>
         ${context.options.showSymbols ? renderSymbolSlot(childDisplay, 6, (EMBEDDED_ROW_HEIGHT - 16) / 2, 16) : ''}
@@ -270,7 +279,7 @@ function renderTechnikNode(layoutNode: LayoutNode, context: RenderContext): stri
     : '';
   const structureClass = layoutNode.collapsed || badgeText ? ' node-leaf--structure' : '';
 
-  return `<g class="diagram-node node-leaf${layoutNode.collapsed ? ' node-leaf--collapsed' : ''}${structureClass} sys-${node.system}${selected ? ' is-selected' : ''}" data-entity="node" data-node-id="${escapeAttribute(node.id)}" transform="translate(${formatCoord(layoutNode.x)},${formatCoord(layoutNode.y)})">
+  return `<g class="diagram-node node-leaf${layoutNode.collapsed ? ' node-leaf--collapsed' : ''}${structureClass} sys-${node.system}${selected ? ' is-selected' : ''}" data-entity="node" data-node-id="${escapeAttribute(node.id)}" transform="translate(${formatCoord(layoutNode.x)},${formatCoord(layoutNode.y)})"${sysStyle(context, node.system)}>
     <title>${escapeHtml(tooltip)}</title>
     ${selected ? `<rect class="selection-ring" x="-3.5" y="-3.5" width="${width + 7}" height="${height + 7}" rx="13"/>` : ''}
     <rect class="node-card" width="${width}" height="${height}" rx="10"/>
@@ -286,7 +295,7 @@ function renderTechnikNode(layoutNode: LayoutNode, context: RenderContext): stri
         : ''
     }
     ${structureBar}
-    ${interfaceFooter(layoutNode, height - portReserve)}
+    ${interfaceFooter(layoutNode, height - portReserve, context)}
   </g>`;
 }
 
@@ -299,7 +308,7 @@ function renderGhostNode(layoutNode: LayoutNode, context: RenderContext): string
   const width = layoutNode.width;
   const height = layoutNode.height;
   const tooltip = `${name} (${node.id}) · ${node.type} · Gewerk ${node.system} · Raum ${layoutNode.roomLabel}\nSchnittstelle – klicken, um in Gewerk ${node.system} zu wechseln`;
-  return `<g class="diagram-node node-ghost sys-${node.system}${selected ? ' is-selected' : ''}" data-entity="node" data-node-id="${escapeAttribute(node.id)}" data-other-system="${escapeAttribute(node.system)}" data-ghost="true" transform="translate(${formatCoord(layoutNode.x)},${formatCoord(layoutNode.y)})">
+  return `<g class="diagram-node node-ghost sys-${node.system}${selected ? ' is-selected' : ''}" data-entity="node" data-node-id="${escapeAttribute(node.id)}" data-other-system="${escapeAttribute(node.system)}" data-ghost="true" transform="translate(${formatCoord(layoutNode.x)},${formatCoord(layoutNode.y)})"${sysStyle(context, node.system)}>
     <title>${escapeHtml(tooltip)}</title>
     ${selected ? `<rect class="selection-ring" x="-3.5" y="-3.5" width="${width + 7}" height="${height + 7}" rx="13"/>` : ''}
     <rect class="node-card node-card--ghost" width="${width}" height="${height}" rx="10"/>
@@ -324,7 +333,7 @@ function renderOrtDevice(layoutNode: LayoutNode, context: RenderContext): string
   const textX = options.showSymbols ? 40 : 10;
   const maxChars = Math.max(10, Math.floor((width - textX - 8) / 6.2));
   const tooltip = nodeTooltip(layoutNode, tag, `${node.type} · ${node.system}`);
-  return `<g class="diagram-node node-leaf node-ort-device sys-${node.system}${selected ? ' is-selected' : ''}" data-entity="node" data-node-id="${escapeAttribute(node.id)}" transform="translate(${formatCoord(layoutNode.x)},${formatCoord(layoutNode.y)})">
+  return `<g class="diagram-node node-leaf node-ort-device sys-${node.system}${selected ? ' is-selected' : ''}" data-entity="node" data-node-id="${escapeAttribute(node.id)}" transform="translate(${formatCoord(layoutNode.x)},${formatCoord(layoutNode.y)})"${sysStyle(context, node.system)}>
     <title>${escapeHtml(tooltip)}</title>
     ${selected ? `<rect class="selection-ring" x="-3" y="-3" width="${width + 6}" height="${height + 6}" rx="11"/>` : ''}
     <rect class="node-card ort-device-card" width="${width}" height="${height}" rx="8"/>
@@ -384,7 +393,7 @@ function renderEdge(layoutEdge: LayoutEdge, context: RenderContext): string {
       : kind === 'cable' || kind === 'cable-interface'
         ? ' edge-cable'
         : '';
-  return `<g class="diagram-edge sys-${systemClass} kind-${kind}${extraClass}${selected ? ' is-selected' : ''}" data-entity="edge" data-edge-id="${escapeAttribute(edge.id)}">
+  return `<g class="diagram-edge sys-${systemClass} kind-${kind}${extraClass}${selected ? ' is-selected' : ''}" data-entity="edge" data-edge-id="${escapeAttribute(edge.id)}"${sysStyle(context, edge.system)}>
     <title>${escapeHtml(edgeTooltip(edge))}</title>
     <path class="edge-hit" d="${d}"/>
     ${selected ? `<path class="edge-halo" d="${d}"/>` : ''}
@@ -424,7 +433,7 @@ function pathMidpoint(points: LayoutPoint[]): LayoutPoint | null {
   return pathPointAt(points, 0.5);
 }
 
-function renderEdgeLabel(layoutEdge: LayoutEdge): string {
+function renderEdgeLabel(layoutEdge: LayoutEdge, context: RenderContext): string {
   const { edge, kind } = layoutEdge;
   if (kind !== 'edge') return '';
   const { line1, line2 } = edgeLabelLines(edge);
@@ -446,7 +455,7 @@ function renderEdgeLabel(layoutEdge: LayoutEdge): string {
   if (mode === 'full') {
     // Kompakte Annotation statt Karte: halbtransparenter Hintergrund ohne
     // Rahmen/Schatten, schmale Gewerke-Farbkante, Tag fett, Kabel darunter klein.
-    return `<g class="edge-label edge-label--full sys-${edge.system}" transform="translate(${formatCoord(x)},${formatCoord(y)})" data-edge-id="${escapeAttribute(edge.id)}">
+    return `<g class="edge-label edge-label--full sys-${edge.system}" transform="translate(${formatCoord(x)},${formatCoord(y)})" data-edge-id="${escapeAttribute(edge.id)}"${sysStyle(context, edge.system)}>
     <title>${escapeHtml(title)}</title>
     <rect class="edge-label-bg" width="${formatCoord(width)}" height="${formatCoord(height)}" rx="4"/>
     <rect class="edge-label-accent" x="0.8" y="3" width="2.6" height="${formatCoord(Math.max(8, height - 6))}" rx="1.3"/>
@@ -454,7 +463,7 @@ function renderEdgeLabel(layoutEdge: LayoutEdge): string {
     <text class="edge-label-sub" x="8" y="20.1">${escapeHtml(line2)}</text>
   </g>`;
   }
-  return `<g class="edge-label edge-label--tag sys-${edge.system}" transform="translate(${formatCoord(x)},${formatCoord(y)})" data-edge-id="${escapeAttribute(edge.id)}">
+  return `<g class="edge-label edge-label--tag sys-${edge.system}" transform="translate(${formatCoord(x)},${formatCoord(y)})" data-edge-id="${escapeAttribute(edge.id)}"${sysStyle(context, edge.system)}>
     <title>${escapeHtml(title)}</title>
     <rect class="edge-label-bg" width="${formatCoord(width)}" height="${formatCoord(height)}" rx="${formatCoord(height / 2)}"/>
     <text class="edge-label-tag" x="${formatCoord(width / 2)}" y="${formatCoord(height / 2 + 3)}" text-anchor="middle">${escapeHtml(line1)}</text>
@@ -483,7 +492,7 @@ function renderPort(layoutPort: LayoutPort, context: RenderContext): string {
     options.selection.portId === port.id;
   const width = layoutPort.width;
   const height = layoutPort.height;
-  const base = `class="diagram-port sys-${node.system}${selected ? ' is-selected' : ''}" data-entity="port" data-node-id="${escapeAttribute(nodeId)}" data-port-id="${escapeAttribute(port.id)}" transform="translate(${formatCoord(layoutPort.x)},${formatCoord(layoutPort.y)})"`;
+  const base = `class="diagram-port sys-${node.system}${selected ? ' is-selected' : ''}" data-entity="port" data-node-id="${escapeAttribute(nodeId)}" data-port-id="${escapeAttribute(port.id)}" transform="translate(${formatCoord(layoutPort.x)},${formatCoord(layoutPort.y)})"${sysStyle(context, node.system)}`;
   const title = `<title>${escapeHtml(portTooltip(layoutPort, display))}</title>`;
 
   if (options.portDetail === 'dot') {
@@ -560,7 +569,7 @@ export function renderDiagramViewport(options: DiagramRenderOptions): string {
     .join('');
   const edgeMarkup = edges.map((edge) => renderEdge(edge, context)).join('');
   const edgeLabelMarkup = options.showEdgeLabels
-    ? layout.edges.map((edge) => renderEdgeLabel(edge)).join('')
+    ? layout.edges.map((edge) => renderEdgeLabel(edge, context)).join('')
     : '';
 
   const { x, y, scale } = options.viewport;

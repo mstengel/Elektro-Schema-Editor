@@ -11,9 +11,11 @@ import {
   type QualityCheckCategory,
 } from '../domain/reports';
 import type { ValidationIssue } from '../domain/issues';
-import { SYSTEMS, type Project, type System } from '../domain/types';
+import { resolveProjectDefinitions } from '../domain/definitions';
+import type { Project, System } from '../domain/types';
 import { escapeAttribute, escapeHtml } from '../render/escape';
 import { projectInfoOf, renderTopbar } from './app-nav';
+import { systemPillHtml } from './system-pill';
 
 export type ReportSectionId = 'cables' | 'power' | 'bom' | 'missing' | 'quality';
 
@@ -65,12 +67,6 @@ const MISSING_REASONS: Record<MissingSymbolRow['reason'], string> = {
 function formatNumber(value: number): string {
   const rounded = Math.round(value * 1000) / 1000;
   return rounded.toLocaleString('de-DE', { maximumFractionDigits: 3 });
-}
-
-function systemPill(system: System | string | null): string {
-  if (!system) return '<span class="pill pill-neutral">—</span>';
-  const cls = `system-${String(system).toLowerCase()}`;
-  return `<span class="pill ${escapeAttribute(cls)}">${escapeHtml(system)}</span>`;
 }
 
 function severityLabel(severity: ValidationIssue['severity']): string {
@@ -131,13 +127,13 @@ function sumCableTotals(rows: readonly CableListRow[]): CableTotals {
   return totals;
 }
 
-function renderCableSection(rows: CableListRow[], totals: CableTotals): string {
+function renderCableSection(project: Project, rows: CableListRow[], totals: CableTotals): string {
   const body =
     rows.length > 0
       ? rows
           .map(
             (row) => `<tr>
-              <td>${systemPill(row.system)}</td>
+              <td>${systemPillHtml(project, row.system)}</td>
               <td><code>${escapeHtml(row.cableType)}</code></td>
               <td class="num">${formatNumber(row.count)}</td>
               <td class="num">${formatNumber(row.netLengthM)}</td>
@@ -191,6 +187,7 @@ function renderCableSection(rows: CableListRow[], totals: CableTotals): string {
 // Leistungsbilanz
 
 function renderPowerSection(
+  project: Project,
   rows: PowerBalanceRow[],
   totalPowerW: number,
   rootCount: number,
@@ -207,7 +204,7 @@ function renderPowerSection(
               <td><code>${escapeHtml(row.nodeId)}</code></td>
               <td>${escapeHtml(row.name ?? '—')}</td>
               <td><span class="badge type-badge">${escapeHtml(row.type)}</span></td>
-              <td>${systemPill(row.system)}</td>
+              <td>${systemPillHtml(project, row.system)}</td>
               <td class="num">${formatNumber(row.ownPowerW)}</td>
               <td class="num"><strong>${formatNumber(row.aggregatePowerW)}</strong></td>
               <td>${escapeHtml(row.suppliedViaEdgeId ?? '—')}</td>
@@ -268,7 +265,7 @@ function renderBomSection(
       ? nodeRows
           .map(
             (row) => `<tr>
-              <td>${systemPill(row.system)}</td>
+              <td>${systemPillHtml(project, row.system)}</td>
               <td>${escapeHtml(row.roomPath)} <span class="mono muted">(${escapeHtml(row.locationId)})</span></td>
               <td><span class="badge type-badge">${escapeHtml(row.type)}</span></td>
               <td class="num">${formatNumber(row.count)}</td>
@@ -281,7 +278,7 @@ function renderBomSection(
       ? portRows
           .map(
             (row) => `<tr>
-              <td>${systemPill(row.system)}</td>
+              <td>${systemPillHtml(project, row.system)}</td>
               <td>${escapeHtml(row.roomPath)} <span class="mono muted">(${escapeHtml(row.locationId)})</span></td>
               <td><span class="badge type-badge">${escapeHtml(row.deviceType)}</span></td>
               <td class="num">${formatNumber(row.count)}</td>
@@ -433,7 +430,12 @@ export function mountReportsView(
     const analysis = store.analysis;
     const project = analysis.project;
     const manifest = store.manifest;
+    const defs = project ? resolveProjectDefinitions(project) : null;
+    if (state.system !== 'all' && !defs?.systemById.has(state.system)) {
+      state.system = 'all';
+    }
     const systemFilter = state.system;
+    const filterSystems = defs?.systems ?? [];
 
     let content = '';
     let sectionCounts: Partial<Record<ReportSectionId, string>> = {};
@@ -480,10 +482,10 @@ export function mountReportsView(
 
       switch (state.section) {
         case 'cables':
-          content = renderCableSection(cableRows, cableTotals);
+          content = renderCableSection(project, cableRows, cableTotals);
           break;
         case 'power':
-          content = renderPowerSection(powerRows, powerTotal, powerRoots, systemFilter);
+          content = renderPowerSection(project, powerRows, powerTotal, powerRoots, systemFilter);
           break;
         case 'bom':
           content = renderBomSection(project, systemFilter);
@@ -516,10 +518,12 @@ export function mountReportsView(
             <label class="m3-field">Gewerk
               <select id="reports-system-filter" aria-label="Gewerk filtern">
                 <option value="all"${systemFilter === 'all' ? ' selected' : ''}>Alle Gewerke</option>
-                ${SYSTEMS.map(
-                  (system) =>
-                    `<option value="${system}"${systemFilter === system ? ' selected' : ''}>${system}</option>`,
-                ).join('')}
+                ${filterSystems
+                  .map(
+                    (def) =>
+                      `<option value="${escapeAttribute(def.id)}"${systemFilter === def.id ? ' selected' : ''}>${escapeHtml(def.label || def.id)}</option>`,
+                  )
+                  .join('')}
               </select>
             </label>
           </div>

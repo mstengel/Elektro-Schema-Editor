@@ -503,11 +503,11 @@ describe('Flächenlayout (aspect-2d): eigenständige Karten in ELT, GA und GMA',
     expect(layout.rings).toEqual([]);
     expect(layout.edges.every((edge) => edge.kind === 'edge')).toBe(true);
 
-    // 65 Strukturkarten (HVP, 4 UV, 20 AD, 40 SWITCH) mit unsichtbarem
-    // Bereich + Badge; 82 Blattkarten; Z-01 ist nur integrierte Zeile.
+    // 25 Strukturkarten (HVP, 4 UV, 20 AD) mit unsichtbarem Bereich + Badge;
+    // 122 Blattkarten (Steckdosen, Schalter, Leuchten); Z-01 ist nur integrierte Zeile.
     const regions = layout.nodes.filter((node) => node.region);
-    expect(regions).toHaveLength(65);
-    expect(layout.nodes.filter((node) => !node.region && !node.embeddedIn)).toHaveLength(82);
+    expect(regions).toHaveLength(25);
+    expect(layout.nodes.filter((node) => !node.region && !node.embeddedIn)).toHaveLength(122);
     expect(layout.nodes.filter((node) => node.embeddedIn)).toHaveLength(1);
     // Strukturkarten sind normale, gleichwertige Karten – keine Container.
     for (const node of regions) {

@@ -4,8 +4,10 @@ import { ProjectStore, todayIsoDate } from '../src/app-store';
 import {
   addEdge,
   addNode,
+  addNodeType,
   addPort,
   addSpace,
+  addSystem,
   createEmptyProject,
   ModelCommandError,
   nodeDeletionImpact,
@@ -338,6 +340,8 @@ describe('Modell-Commands: Projekt-Metadaten, leeres Projekt & Orts-Kaskade', ()
     });
     expect(empty).toEqual({
       meta: { project: 'Neubau', version: '0.1', updated_at: '2026-12-29', description: 'Erstaufbau' },
+      systems: [],
+      node_types: [],
       spaces: [],
       nodes: [],
       edges: [],
@@ -389,6 +393,9 @@ describe('Modell-Commands: Projekt-Metadaten, leeres Projekt & Orts-Kaskade', ()
     custom = addSpace(custom, { id: 'F', kind: 'floor', name: 'Geschoss', parent_id: 'G' });
     custom = addSpace(custom, { id: 'R1', kind: 'room', name: 'Raum 1', parent_id: 'F' });
     custom = addSpace(custom, { id: 'R2', kind: 'room', name: 'Raum 2', parent_id: 'F' });
+    custom = addSystem(custom, { id: 'ELT', label: 'Elektrotechnik', color: '#b45309' });
+    custom = addNodeType(custom, { id: 'UV', label: 'Unterverteilung', role: 'distribution' });
+    custom = addNodeType(custom, { id: 'SOCKET', label: 'Steckdose', role: 'field' });
     custom = addNode(custom, { id: 'P', type: 'UV', system: 'ELT', location_id: 'R1' });
     custom = addNode(custom, { id: 'C', type: 'SOCKET', system: 'ELT', location_id: 'R2', parent_id: 'P' });
     const impact = spaceDeletionImpact(custom, 'R1');
@@ -418,6 +425,8 @@ describe('ProjectStore: neues Projekt, Import und Export', () => {
     expect(analysis.valid).toBe(true);
     expect(store.model).toEqual({
       meta: { project: 'Neues Projekt', version: '0.1', updated_at: todayIsoDate() },
+      systems: [],
+      node_types: [],
       spaces: [],
       nodes: [],
       edges: [],

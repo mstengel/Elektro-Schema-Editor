@@ -1,14 +1,16 @@
 import './styles.css';
 import './ui/m3.css';
 import sampleProjectYaml from './data/examples/project.yaml?raw';
-import { ProjectStore } from './app-store';
+import { ProjectStore, formatProjectSource, todayIsoDate } from './app-store';
+import { createEmptyProject } from './domain/model-commands';
+import { resolveProjectDefinitions } from './domain/definitions';
 import {
   buildSymbolTable,
   validateSymbolManifest,
   type SymbolManifest,
   type SymbolTableRow,
 } from './domain/symbols';
-import { DISPLAY_SYSTEMS, type System } from './domain/types';
+import type { System } from './domain/types';
 import { analyzeProjectText } from './domain/validation';
 import type { ViewMode } from './render/layout';
 import { SymbolAssetStore } from './render/symbols';
@@ -55,16 +57,17 @@ async function loadManifest(): Promise<ManifestLoadResult> {
   }
 }
 
-function parseDiagramRoute(hash: string): { viewMode: ViewMode; system: System } {
-  const technik = /^#technik\/([A-Z]+)$/.exec(hash);
+function parseDiagramRoute(hash: string): { viewMode: ViewMode; system: string } {
+  const technik = /^#technik\/(.+)$/.exec(hash);
   if (technik) {
-    const system = technik[1] as System;
-    if ((DISPLAY_SYSTEMS as readonly string[]).includes(system)) {
-      return { viewMode: 'technik', system };
+    try {
+      return { viewMode: 'technik', system: decodeURIComponent(technik[1]!) };
+    } catch {
+      return { viewMode: 'technik', system: '' };
     }
   }
-  if (hash === '#ort') return { viewMode: 'ort', system: 'ELT' };
-  return { viewMode: 'technik', system: 'ELT' };
+  if (hash === '#ort') return { viewMode: 'ort', system: '' };
+  return { viewMode: 'technik', system: '' };
 }
 
 type RouteKind = 'diagram' | 'diagnose' | 'editor' | 'symbole' | 'berichte';
@@ -88,8 +91,16 @@ async function bootstrap(): Promise<void> {
   const appRoot: HTMLDivElement = root;
 
   const { manifest, error: manifestError } = await loadManifest();
+  const initialSource = formatProjectSource(
+    createEmptyProject({
+      project: 'Neues Projekt',
+      version: '0.1',
+      updated_at: todayIsoDate(),
+    }),
+    'yaml',
+  );
   const analysis = analyzeProjectText(
-    sampleProjectYaml,
+    initialSource,
     'yaml',
     manifest ? { manifest } : {},
   );
@@ -101,17 +112,28 @@ async function bootstrap(): Promise<void> {
   }
 
   const store = new ProjectStore({
-    text: sampleProjectYaml,
+    text: initialSource,
     format: 'yaml',
     analysis,
     baseManifest: manifest,
     manifestError,
     symbolStore,
+    example: { text: sampleProjectYaml, format: 'yaml' },
   });
 
   const symbolsState = createSymbolsViewState();
   const reportsState = createReportsViewState();
-  let lastSystem: System = 'ELT';
+  let lastSystem = '';
+
+  /** Aktives Gewerk: angefragt → zuletzt genutzt → erstes definiertes → leer. */
+  function activeSystem(requested?: string): string {
+    const project = store.analysis.project;
+    if (!project) return requested && lastSystem ? lastSystem : '';
+    const defs = resolveProjectDefinitions(project);
+    if (requested && defs.systemById.has(requested)) return requested;
+    if (lastSystem && defs.systemById.has(lastSystem)) return lastSystem;
+    return defs.systems[0]?.id ?? '';
+  }
   let activeView: ActiveView | null = null;
 
   function disposeActive(): void {
@@ -133,7 +155,14 @@ async function bootstrap(): Promise<void> {
 
     if (kind === 'diagram') {
       const initial = parseDiagramRoute(hash);
-      if (initial.viewMode === 'technik') lastSystem = initial.system;
+      const system = activeSystem(initial.viewMode === 'technik' ? initial.system : undefined);
+      if (initial.viewMode === 'technik') {
+        lastSystem = system;
+        const canonical = system ? `#technik/${encodeURIComponent(system)}` : '#technik';
+        if (system && hash !== canonical) {
+          window.history.replaceState(null, '', canonical);
+        }
+      }
       appRoot.className = 'app app--diagram';
       const cleanup = mountDiagramApp(appRoot, {
         analysis: store.analysis,
@@ -142,7 +171,7 @@ async function bootstrap(): Promise<void> {
         symbolStore: store.symbolStore,
         manifestError: store.manifestLoadError,
         initialView: initial.viewMode,
-        initialSystem: initial.system,
+        initialSystem: system,
         onShowDiagnostics: () => {
           window.location.hash = '#diagnose';
         },
@@ -165,7 +194,7 @@ async function bootstrap(): Promise<void> {
         </div>
         <div id="dashboard-root"></div>`;
       appRoot.querySelector('#btn-back-to-diagram')?.addEventListener('click', () => {
-        window.location.hash = '#technik/ELT';
+        window.location.hash = activeSystem() ? `#technik/${encodeURIComponent(activeSystem())}` : '#technik';
       });
       const dashboardRoot = appRoot.querySelector<HTMLElement>('#dashboard-root');
       if (dashboardRoot) {
@@ -180,18 +209,19 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
+    const system: System = activeSystem();
     appRoot.className = 'app app--m3';
     if (kind === 'editor') {
-      const view = mountWorkbenchView(appRoot, { store, system: lastSystem });
+      const view = mountWorkbenchView(appRoot, { store, system });
       activeView = { kind, dispose: view.dispose };
       return;
     }
     if (kind === 'symbole') {
-      const view = mountSymbolsView(appRoot, { store, state: symbolsState, system: lastSystem });
+      const view = mountSymbolsView(appRoot, { store, state: symbolsState, system });
       activeView = { kind, dispose: view.dispose };
       return;
     }
-    const view = mountReportsView(appRoot, { store, state: reportsState, system: lastSystem });
+    const view = mountReportsView(appRoot, { store, state: reportsState, system });
     activeView = { kind: 'berichte', dispose: view.dispose };
   }
 

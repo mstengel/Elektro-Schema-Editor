@@ -83,21 +83,20 @@ describe('Technik-Layout: getrennte Gewerke', () => {
     expect(byId.get('S-EG-03')).toMatchObject({ roomId: 'EG-03', roomLabel: 'EG.03', roomName: 'Büro EG 01' });
     expect(byId.get('S-OG-03-1')).toMatchObject({ roomId: 'OG-03', roomLabel: 'OG.03', roomName: 'Büro OG' });
     // Technische Tiefe innerhalb des Gewerks: HVP 0, Z-01/UVs 1, Abgänge 2,
-    // Geräte (Steckdosen, Schalter) 3, Leuchten 4.
+    // Geräte (Steckdosen, Schalter, Leuchten) 3.
     expect(byId.get('HVP-01')!.depth).toBe(0);
     expect(byId.get('Z-01')!.depth).toBe(1);
     expect(byId.get('UV-EG-01')!.depth).toBe(1);
     expect(byId.get('AD-EG-01')!.depth).toBe(2);
     expect(byId.get('S-EG-01')!.depth).toBe(3);
-    expect(byId.get('L-EG-01')!.depth).toBe(4);
+    expect(byId.get('L-EG-01')!.depth).toBe(3);
     const depthCounts = new Map<number, number>();
     for (const node of layout.nodes) depthCounts.set(node.depth, (depthCounts.get(node.depth) ?? 0) + 1);
     expect(Object.fromEntries([...depthCounts].sort(([a], [b]) => a - b))).toEqual({
       0: 1,
       1: 5,
       2: 20,
-      3: 82,
-      4: 40,
+      3: 122,
     });
   });
 

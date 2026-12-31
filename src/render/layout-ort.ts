@@ -1,5 +1,6 @@
+import { resolveProjectDefinitions } from '../domain/definitions';
 import { buildSpaceIndex, spaceDisplayName, spaceLocationLabel } from '../domain/spaces';
-import { SYSTEMS, type Project, type ProjectNode, type Space } from '../domain/types';
+import type { Project, ProjectNode, Space } from '../domain/types';
 import { routeOrthogonal, type Point, type Rect } from './router';
 import {
   computeBounds,
@@ -107,6 +108,11 @@ export function computeOrtLayout(project: Project, options: DiagramLayoutOptions
   }
 
   // 2) Raumgruppen nach Geschoss/Gebäude aufbauen (nur Räume mit Geräten).
+  const defs = resolveProjectDefinitions(project);
+  const rankOf = (system: string): number => {
+    const index = defs.systems.findIndex((entry) => entry.id === system);
+    return index >= 0 ? index : defs.systems.length;
+  };
   const floorGroups = new Map<
     string,
     { floor: Space | null; building: Space | null; buildingKey: string; floorsKey: string; rooms: RoomBox[] }
@@ -134,7 +140,7 @@ export function computeOrtLayout(project: Project, options: DiagramLayoutOptions
       floorGroups.set(floorKey, group);
     }
     const sorted = [...devices].sort(
-      (a, b) => SYSTEMS.indexOf(a.system) - SYSTEMS.indexOf(b.system),
+      (a, b) => rankOf(a.system) - rankOf(b.system) || a.id.localeCompare(b.id),
     );
     const count = sorted.length;
     // 1–3 Geräte einreihig, 4 Geräte 2×2, 5–9 Geräte dreispaltig: hält die

@@ -17,6 +17,14 @@
         "description": { "type": "string" }
       }
     },
+    "systems": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/systemDefinition" }
+    },
+    "node_types": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/nodeTypeDefinition" }
+    },
     "spaces": {
       "type": "array",
       "items": { "$ref": "#/$defs/space" }
@@ -31,30 +39,37 @@
     }
   },
   "$defs": {
-    "system": {
-      "enum": ["ELT", "GMA", "GA", "BRAND", "COMMON"]
+    "definitionId": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+    },
+    "systemDefinition": {
+      "type": "object",
+      "required": ["id", "label", "color"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/definitionId" },
+        "label": { "$ref": "#/$defs/nonEmptyString" },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+      }
+    },
+    "nodeTypeDefinition": {
+      "type": "object",
+      "required": ["id", "label", "role"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/definitionId" },
+        "label": { "$ref": "#/$defs/nonEmptyString" },
+        "role": { "enum": ["distribution", "field"] },
+        "id_prefix": { "$ref": "#/$defs/nonEmptyString" },
+        "en81346_class": { "type": "string", "pattern": "^[A-Z]$" }
+      }
     },
     "spaceKind": {
       "enum": ["building", "floor", "room"]
     },
     "edgeRole": {
       "enum": ["power", "data", "supply", "other"]
-    },
-    "nodeType": {
-      "enum": [
-        "HVP",
-        "UV",
-        "METER",
-        "SMGW",
-        "AD",
-        "SOCKET",
-        "SWITCH",
-        "LIGHT",
-        "SENSOR",
-        "CONTROLLER",
-        "DETECTOR",
-        "BMZ"
-      ]
     },
     "nonEmptyString": {
       "type": "string",
@@ -104,8 +119,8 @@
       "properties": {
         "id": { "$ref": "#/$defs/nonEmptyString" },
         "parent_id": { "$ref": "#/$defs/nonEmptyString" },
-        "type": { "$ref": "#/$defs/nodeType" },
-        "system": { "$ref": "#/$defs/system" },
+        "type": { "$ref": "#/$defs/nonEmptyString" },
+        "system": { "$ref": "#/$defs/nonEmptyString" },
         "location_id": { "$ref": "#/$defs/nonEmptyString" },
         "tag": { "$ref": "#/$defs/nonEmptyString" },
         "bmk": { "$ref": "#/$defs/bmk" },
@@ -130,7 +145,7 @@
         "from_port": { "$ref": "#/$defs/nonEmptyString" },
         "to": { "$ref": "#/$defs/nonEmptyString" },
         "to_port": { "$ref": "#/$defs/nonEmptyString" },
-        "system": { "$ref": "#/$defs/system" },
+        "system": { "$ref": "#/$defs/nonEmptyString" },
         "role": { "$ref": "#/$defs/edgeRole" },
         "ring_id": { "$ref": "#/$defs/nonEmptyString" },
         "tag": { "$ref": "#/$defs/nonEmptyString" },

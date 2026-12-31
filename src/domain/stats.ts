@@ -1,5 +1,6 @@
+import { resolveProjectDefinitions } from './definitions';
 import { buildNodeIndex, edgeIsInterface } from './topology';
-import { SYSTEMS, type Project, type System } from './types';
+import type { Project, System } from './types';
 
 export interface ProjectStats {
   nodeCount: number;
@@ -10,17 +11,19 @@ export interface ProjectStats {
   rootCount: number;
   ringCount: number;
   interfaceEdgeCount: number;
+  /** Zählwerte je definiertem Gewerk; unbekannte Referenzen werden defensiv mitgezählt. */
   nodesBySystem: Record<System, number>;
   edgesBySystem: Record<System, number>;
 }
 
-function emptySystemCounts(): Record<System, number> {
-  return Object.fromEntries(SYSTEMS.map((system) => [system, 0])) as Record<System, number>;
-}
-
 export function computeProjectStats(project: Project): ProjectStats {
-  const nodesBySystem = emptySystemCounts();
-  const edgesBySystem = emptySystemCounts();
+  const defs = resolveProjectDefinitions(project);
+  const nodesBySystem: Record<System, number> = {};
+  const edgesBySystem: Record<System, number> = {};
+  for (const system of defs.systems) {
+    nodesBySystem[system.id] = 0;
+    edgesBySystem[system.id] = 0;
+  }
   const nodeIndex = buildNodeIndex(project.nodes);
   let portCount = 0;
   let rootCount = 0;
@@ -32,12 +35,12 @@ export function computeProjectStats(project: Project): ProjectStats {
     if (space.kind === 'room') roomCount += 1;
   }
   for (const node of project.nodes) {
-    nodesBySystem[node.system] += 1;
+    nodesBySystem[node.system] = (nodesBySystem[node.system] ?? 0) + 1;
     portCount += node.ports?.length ?? 0;
     if (!node.parent_id) rootCount += 1;
   }
   for (const edge of project.edges) {
-    edgesBySystem[edge.system] += 1;
+    edgesBySystem[edge.system] = (edgesBySystem[edge.system] ?? 0) + 1;
     if (edge.ring_id) ringIds.add(edge.ring_id);
     if (edgeIsInterface(edge, nodeIndex)) interfaceEdgeCount += 1;
   }

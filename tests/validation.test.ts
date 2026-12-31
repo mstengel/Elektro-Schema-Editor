@@ -71,14 +71,22 @@ describe('Schema-Validierung', () => {
     expect(issueCodes(result.issues)).toContain('SCHEMA_ADDITIONAL_PROPERTIES');
   });
 
-  it('erkennt ungültige Enums, Typen und Mindestwerte', () => {
+  it('erkennt ungültige Mindestwerte im Schema', () => {
     const project = minimalProject();
-    (project.nodes[0] as unknown as Record<string, unknown>).system = 'XYZ';
     project.edges[0]!.length_m = -1;
     const result = validateProject(project);
     expect(result.valid).toBe(false);
-    expect(issueCodes(result.issues)).toContain('SCHEMA_ENUM');
     expect(issueCodes(result.issues)).toContain('SCHEMA_MINIMUM');
+  });
+
+  it('erkennt unbekannte Gewerke und Knotentypen semantisch', () => {
+    const project = minimalProject();
+    (project.nodes[0] as unknown as Record<string, unknown>).system = 'XYZ';
+    (project.nodes[0] as unknown as Record<string, unknown>).type = 'UNBEKANNT';
+    const result = validateProject(project);
+    expect(result.valid).toBe(false);
+    expect(issueCodes(result.issues)).toContain('E_UNKNOWN_SYSTEM');
+    expect(issueCodes(result.issues)).toContain('E_UNKNOWN_NODE_TYPE');
   });
 
   it('prüft das Datumsformat von meta.updated_at', () => {

@@ -1,8 +1,17 @@
+import {
+  isNodeTypeRole,
+  isValidDefinitionId,
+  isValidNodeTypeEnClass,
+  normalizeHexColor,
+  resolveProjectDefinitions,
+  type ResolvedProjectDefinitions,
+} from './definitions';
 import type {
   Bmk,
   Edge,
   EdgeRole,
   NodeType,
+  NodeTypeDefinition,
   Port,
   Project,
   ProjectMeta,
@@ -10,8 +19,9 @@ import type {
   Space,
   SpaceKind,
   System,
+  SystemDefinition,
 } from './types';
-import { EDGE_ROLES, NODE_TYPES, SPACE_KINDS, SYSTEMS } from './types';
+import { EDGE_ROLES, SPACE_KINDS } from './types';
 
 /** Fehler einer strukturellen Modelländerung (wird im Formular angezeigt). */
 export class ModelCommandError extends Error {
@@ -83,6 +93,7 @@ function descendantIds(project: Project, rootId: string): Set<string> {
 
 function validateParentNode(
   project: Project,
+  defs: ResolvedProjectDefinitions,
   nodeId: string,
   parentId: string | undefined,
   system: System,
@@ -98,6 +109,28 @@ function validateParentNode(
       `Elternteil "${parentId}" gehört zu ${parent.system}, der Knoten zu ${system}. Die technische Hierarchie bleibt innerhalb eines Gewerks.`,
     );
   }
+  const parentType = defs.nodeTypeById.get(parent.type);
+  if (parentType && parentType.role !== 'distribution') {
+    fail(
+      `Elternteil "${parentId}" hat den Typ "${parent.type}" (Rolle field) und kann keine technischen Kinder tragen.`,
+    );
+  }
+}
+
+function definitionsOf(project: Project): ResolvedProjectDefinitions {
+  return resolveProjectDefinitions(project);
+}
+
+/**
+ * Übernimmt implizite Altdefinitionen ausdrücklich ins Projekt, bevor die
+ * erste Definition bearbeitet wird. So bleiben vorhandene Knoten gültig.
+ */
+function withExplicitDefinitions(project: Project): Project {
+  const defs = resolveProjectDefinitions(project);
+  const next = clone(project);
+  if (!defs.systemsExplicit) next.systems = defs.systems.map((entry) => ({ ...entry }));
+  if (!defs.nodeTypesExplicit) next.node_types = defs.nodeTypes.map((entry) => ({ ...entry }));
+  return next;
 }
 
 function validatePort(node: ProjectNode, portId: string | undefined, label: string): void {
@@ -150,9 +183,21 @@ function cleanMeta(meta: ProjectMeta): ProjectMeta {
   return result;
 }
 
-/** Legt ein schema-gültiges, leeres Projekt mit den übergebenen Metadaten an. */
+/**
+ * Legt ein schema-gültiges, leeres Projekt mit den übergebenen Metadaten an.
+ * Gewerke und Knotentypen sind ausdrücklich leer und müssen zuerst definiert
+ * werden; alte Dateien ohne diese Felder fallen weiterhin auf den Standardsatz
+ * zurück.
+ */
 export function createEmptyProject(meta: ProjectMeta): Project {
-  return { meta: cleanMeta(meta), spaces: [], nodes: [], edges: [] };
+  return {
+    meta: cleanMeta(meta),
+    systems: [],
+    node_types: [],
+    spaces: [],
+    nodes: [],
+    edges: [],
+  };
 }
 
 /** Aktualisiert die Projekt-Metadaten; nicht übergebene Felder bleiben erhalten. */
@@ -170,6 +215,161 @@ export function updateProjectMeta(project: Project, patch: Partial<ProjectMeta>)
   };
   const next = clone(project);
   next.meta = cleanMeta(merged);
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Gewerke und Knotentypen (projektbezogene Definitionen)
+
+export interface SystemDraft {
+  id: string;
+  label: string;
+  color: string;
+}
+
+function cleanSystemDef(draft: SystemDraft): SystemDefinition {
+  const id = draft.id.trim();
+  if (!id) fail('Gewerks-ID darf nicht leer sein.');
+  if (!isValidDefinitionId(id)) {
+    fail('Gewerks-ID muss mit einem Buchstaben beginnen und darf nur Buchstaben, Ziffern, _ und - enthalten.');
+  }
+  const label = draft.label.trim();
+  if (!label) fail('Bezeichnung des Gewerks darf nicht leer sein.');
+  const color = normalizeHexColor(draft.color);
+  if (!color) fail('Farbe muss ein Hex-Wert im Format #RRGGBB sein.');
+  return { id, label, color };
+}
+
+export function addSystem(project: Project, draft: SystemDraft): Project {
+  const def = cleanSystemDef(draft);
+  const defs = definitionsOf(project);
+  assertUnique(defs.systems.map((entry) => entry.id), def.id, 'Gewerks-ID');
+  const next = withExplicitDefinitions(project);
+  next.systems = [...(next.systems ?? []), def];
+  return next;
+}
+
+export type SystemPatch = Partial<Pick<SystemDefinition, 'label' | 'color'>>;
+
+export function updateSystem(project: Project, id: string, patch: SystemPatch): Project {
+  const defs = definitionsOf(project);
+  const current = defs.systemById.get(id);
+  if (!current) fail(`Gewerk "${id}" existiert nicht.`);
+  const cleaned = cleanSystemDef({
+    id,
+    label: patch.label ?? current.label,
+    color: patch.color ?? current.color,
+  });
+  const next = withExplicitDefinitions(project);
+  next.systems = (next.systems ?? []).map((entry) => (entry.id === id ? cleaned : entry));
+  return next;
+}
+
+export function systemUsage(project: Project, id: string): { nodes: number; edges: number } {
+  return {
+    nodes: project.nodes.filter((node) => node.system === id).length,
+    edges: project.edges.filter((edge) => edge.system === id).length,
+  };
+}
+
+export function removeSystem(project: Project, id: string): Project {
+  const defs = definitionsOf(project);
+  if (!defs.systemById.has(id)) fail(`Gewerk "${id}" existiert nicht.`);
+  const usage = systemUsage(project, id);
+  if (usage.nodes > 0 || usage.edges > 0) {
+    fail(
+      `Gewerk "${id}" wird noch verwendet (${usage.nodes} Betriebsmittel, ${usage.edges} Kabel) und kann nicht gelöscht werden.`,
+    );
+  }
+  const next = withExplicitDefinitions(project);
+  next.systems = (next.systems ?? []).filter((entry) => entry.id !== id);
+  return next;
+}
+
+export interface NodeTypeDraft {
+  id: string;
+  label: string;
+  role: string;
+  id_prefix?: string;
+  en81346_class?: string;
+}
+
+function cleanNodeTypeDef(draft: NodeTypeDraft): NodeTypeDefinition {
+  const id = draft.id.trim();
+  if (!id) fail('Knotentyp-ID darf nicht leer sein.');
+  if (!isValidDefinitionId(id)) {
+    fail('Knotentyp-ID muss mit einem Buchstaben beginnen und darf nur Buchstaben, Ziffern, _ und - enthalten.');
+  }
+  const label = draft.label.trim();
+  if (!label) fail('Bezeichnung des Knotentyps darf nicht leer sein.');
+  if (!isNodeTypeRole(draft.role)) fail(`Unbekannte Rolle "${draft.role}" (erlaubt: distribution, field).`);
+  const prefix = draft.id_prefix?.trim() ?? '';
+  const enClass = draft.en81346_class?.trim() ?? '';
+  if (enClass && !isValidNodeTypeEnClass(enClass)) {
+    fail(`Unbekannte EN-81346-Klasse "${enClass}".`);
+  }
+  return compact({
+    id,
+    label,
+    role: draft.role,
+    id_prefix: prefix || undefined,
+    en81346_class: enClass || undefined,
+  }) as unknown as NodeTypeDefinition;
+}
+
+export function addNodeType(project: Project, draft: NodeTypeDraft): Project {
+  const def = cleanNodeTypeDef(draft);
+  const defs = definitionsOf(project);
+  assertUnique(defs.nodeTypes.map((entry) => entry.id), def.id, 'Knotentyp-ID');
+  const next = withExplicitDefinitions(project);
+  next.node_types = [...(next.node_types ?? []), def];
+  return next;
+}
+
+export type NodeTypePatch = Partial<Pick<NodeTypeDefinition, 'label' | 'role' | 'id_prefix' | 'en81346_class'>>;
+
+export function updateNodeType(project: Project, id: string, patch: NodeTypePatch): Project {
+  const defs = definitionsOf(project);
+  if (!defs.nodeTypeById.has(id)) fail(`Knotentyp "${id}" existiert nicht.`);
+  const next = withExplicitDefinitions(project);
+  const current = resolveProjectDefinitions(next).nodeTypeById.get(id);
+  if (!current) fail(`Knotentyp "${id}" existiert nicht.`);
+  const cleaned = cleanNodeTypeDef({
+    id,
+    label: patch.label ?? current.label,
+    role: patch.role ?? current.role,
+    id_prefix: patch.id_prefix !== undefined ? patch.id_prefix : current.id_prefix,
+    en81346_class: patch.en81346_class !== undefined ? patch.en81346_class : current.en81346_class,
+  });
+  if (cleaned.role !== 'distribution') {
+    const parent = project.nodes.find(
+      (node) =>
+        node.type === id &&
+        project.nodes.some((child) => child.parent_id === node.id),
+    );
+    if (parent) {
+      fail(
+        `Rolle kann nicht auf "field" geändert werden: "${parent.id}" hat untergeordnete Betriebsmittel.`,
+      );
+    }
+  }
+  next.node_types = (next.node_types ?? []).map((entry) => (entry.id === id ? cleaned : entry));
+  return next;
+}
+
+export function nodeTypeUsage(project: Project, id: string): number {
+  return project.nodes.filter((node) => node.type === id).length;
+}
+
+export function removeNodeType(project: Project, id: string): Project {
+  const defs = definitionsOf(project);
+  if (!defs.nodeTypeById.has(id)) fail(`Knotentyp "${id}" existiert nicht.`);
+  const count = nodeTypeUsage(project, id);
+  if (count > 0) {
+    fail(`Knotentyp "${id}" wird noch von ${count} Betriebsmitteln verwendet und kann nicht gelöscht werden.`);
+  }
+  const next = withExplicitDefinitions(project);
+  next.node_types = (next.node_types ?? []).filter((entry) => entry.id !== id);
   return next;
 }
 
@@ -217,9 +417,10 @@ function nextIdFromSamples(ids: readonly string[], fallbackPrefix: string): stri
 export function suggestNodeId(project: Project, type: NodeType): string {
   const samples = project.nodes.filter((node) => node.type === type).map((node) => node.id);
   const all = project.nodes.map((node) => node.id);
-  const candidate = nextIdFromSamples(samples, type);
+  const prefix = definitionsOf(project).nodeTypeById.get(type)?.id_prefix || type;
+  const candidate = nextIdFromSamples(samples, prefix);
   if (!all.includes(candidate)) return candidate;
-  return nextIdFromSamples(all, type);
+  return nextIdFromSamples(all, prefix);
 }
 
 export function suggestEdgeId(project: Project): string {
@@ -272,10 +473,11 @@ export function addNode(project: Project, draft: NodeDraft): Project {
     id,
     'Knoten-ID',
   );
-  if (!(NODE_TYPES as readonly string[]).includes(draft.type)) fail(`Unbekannter Knotentyp "${draft.type}".`);
-  if (!(SYSTEMS as readonly string[]).includes(draft.system)) fail(`Unbekanntes Gewerk "${draft.system}".`);
+  const defs = definitionsOf(project);
+  if (!defs.nodeTypeById.has(draft.type)) fail(`Unbekannter Knotentyp "${draft.type}".`);
+  if (!defs.systemById.has(draft.system)) fail(`Unbekanntes Gewerk "${draft.system}".`);
   requireRoom(project, draft.location_id);
-  validateParentNode(project, id, draft.parent_id, draft.system);
+  validateParentNode(project, defs, id, draft.parent_id, draft.system);
   const ports = (draft.ports ?? []).map((port) => ({ ...port }));
   const portIds = new Set<string>();
   for (const port of ports) {
@@ -320,8 +522,25 @@ export function updateNode(project: Project, id: string, patch: NodePatch): Proj
     );
   }
   if (patch.location_id !== undefined) requireRoom(next, merged.location_id);
-  if (patch.parent_id !== undefined || patch.system !== undefined || patch.id !== undefined) {
-    validateParentNode(next, merged.id, merged.parent_id, merged.system);
+  const defs = definitionsOf(next);
+  if (patch.type !== undefined && !defs.nodeTypeById.has(merged.type)) {
+    fail(`Unbekannter Knotentyp "${merged.type}".`);
+  }
+  if (patch.system !== undefined && !defs.systemById.has(merged.system)) {
+    fail(`Unbekanntes Gewerk "${merged.system}".`);
+  }
+  if (patch.parent_id !== undefined || patch.system !== undefined || patch.id !== undefined || patch.type !== undefined) {
+    validateParentNode(next, defs, merged.id, merged.parent_id, merged.system);
+  }
+  const typeChanged = patch.type !== undefined && merged.type !== current.type;
+  if (typeChanged) {
+    const nextType = defs.nodeTypeById.get(merged.type);
+    const hasChildren = next.nodes.some((node) => node.parent_id === merged.id);
+    if (hasChildren && nextType && nextType.role !== 'distribution') {
+      fail(
+        `Typ kann nicht auf "${merged.type}" (Rolle field) geändert werden: "${merged.id}" hat untergeordnete Betriebsmittel.`,
+      );
+    }
   }
   const systemChanged = patch.system !== undefined && merged.system !== current.system;
   if (systemChanged) {

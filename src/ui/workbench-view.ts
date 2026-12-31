@@ -6,20 +6,30 @@ import { EditorView } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import type { ProjectStore } from '../app-store';
 import { formatBmkTag, resolveNodeBmk } from '../domain/bmk';
-import { getExpectedNodeClass, getExpectedPortClass } from '../domain/en81346';
+import {
+  expectedNodeClass,
+  isDistributionType,
+  NODE_TYPE_CATALOG,
+  resolveProjectDefinitions,
+} from '../domain/definitions';
+import { en81346Table, getExpectedPortClass } from '../domain/en81346';
 import { buildNodeTree, buildSpaceTree, type ProjectTreeNode, type SpaceTreeNode } from '../domain/hierarchy';
 import { countBySeverity, type ValidationIssue } from '../domain/issues';
 import {
   addEdge,
   addNode,
+  addNodeType,
   addPort,
   addSpace,
+  addSystem,
   ModelCommandError,
   nodeDeletionImpact,
   removeEdge,
   removeNode,
+  removeNodeType,
   removePort,
   removeSpaceCascade,
+  removeSystem,
   spaceDeletionImpact,
   suggestEdgeId,
   suggestNodeId,
@@ -27,9 +37,13 @@ import {
   suggestSpaceId,
   updateEdge,
   updateNode,
+  updateNodeType,
   updatePort,
   updateProjectMeta,
   updateSpace,
+  updateSystem,
+  nodeTypeUsage,
+  systemUsage,
 } from '../domain/model-commands';
 import type { SourceFormat } from '../domain/parse';
 import { buildSpaceIndex, spacePathLabel } from '../domain/spaces';
@@ -44,12 +58,9 @@ import {
   type SelectionTarget,
 } from '../domain/suggestions';
 import {
-  DISPLAY_SYSTEMS,
   EDGE_ROLES,
-  NODE_TYPES,
   PORT_DIRECTIONS,
   SPACE_KINDS,
-  SYSTEMS,
   type Bmk,
   type Edge,
   type EdgeRole,
@@ -62,9 +73,11 @@ import {
   type System,
 } from '../domain/types';
 import { escapeAttribute, escapeHtml } from '../render/escape';
+import { SYSTEM_COLOR_PRESETS, systemStyleFor } from '../render/palette';
 import { resolveSymbolDisplay } from '../render/symbols';
 import { renderSymbolSlot } from '../render/svg';
 import { projectInfoOf, renderTopbar, updateValidationBadge } from './app-nav';
+import { systemCssClass, systemPillHtml } from './system-pill';
 import {
   buildProjectTables,
   queryTable,
@@ -79,7 +92,7 @@ const DEBOUNCE_MS = 300;
 
 type WorkMode = 'work' | 'source';
 type NavMode = 'spaces' | 'technique';
-type SidePanel = 'node-palette' | 'new-space' | 'new-edge' | 'project' | null;
+type SidePanel = 'node-palette' | 'new-space' | 'new-edge' | 'project' | 'definitions' | null;
 
 interface SessionTemplate {
   label: string;
@@ -229,7 +242,9 @@ export function mountWorkbenchView(
       <button type="button" class="btn btn-small" id="wb-undo" data-action="undo" disabled title="Rückgängig">↶</button>
       <button type="button" class="btn btn-small" id="wb-redo" data-action="redo" disabled title="Wiederholen">↷</button>
       <span class="wb-toolbar-sep" aria-hidden="true"></span>
+      <button type="button" class="btn btn-small" id="wb-open-definitions" data-action="open-definitions" title="Gewerke und Knotentypen des Projekts verwalten">Schema</button>
       <button type="button" class="btn btn-small" id="wb-open-project" data-action="open-project" title="Projektangaben, neues Projekt, Import und Export">Projekt</button>
+      ${store.hasExample ? '<button type="button" class="btn btn-small" id="wb-load-example" data-action="load-example" title="Mitgelieferte Beispieldaten als widerrufbaren Schritt laden">Beispieldaten</button>' : ''}
       <span class="wb-toolbar-status" id="wb-toolbar-status" aria-live="polite"></span>
       <span class="wb-toast" id="wb-toast" role="status" aria-live="polite"></span>
     </div>
@@ -271,7 +286,7 @@ export function mountWorkbenchView(
               <button type="button" class="m3-seg-btn" id="btn-editor-format-yaml" data-source-format="yaml">YAML</button>
               <button type="button" class="m3-seg-btn" id="btn-editor-format-json" data-source-format="json">JSON</button>
             </div>
-            <button type="button" class="btn btn-small" id="btn-editor-restore">Beispieldaten wiederherstellen</button>
+            <button type="button" class="btn btn-small" id="btn-editor-restore">Startzustand wiederherstellen</button>
             <span class="editor-state" id="editor-state" aria-live="polite"></span>
             <span class="editor-update-note" id="editor-update-note"></span>
           </div>
@@ -579,13 +594,25 @@ export function mountWorkbenchView(
       </li>`;
     };
 
-    const groups = [...DISPLAY_SYSTEMS, 'COMMON' as const]
+    const defs = resolveProjectDefinitions(project);
+    const definedIds = new Set(defs.systems.map((entry) => entry.id));
+    const systemIds = defs.systems.map((entry) => entry.id);
+    for (const node of project.nodes) {
+      if (!systemIds.includes(node.system)) systemIds.push(node.system);
+    }
+    const groups = systemIds
       .map((system) => {
         const roots = buildNodeTree(project, system);
         const html = roots.map((rootNode) => renderNode(rootNode)).join('');
-        if (!html) return '';
+        if (!html) {
+          if (!definedIds.has(system)) return '';
+          return `<section class="wb-tree-group">
+            <div class="wb-tree-group-title">${systemPillHtml(project, system)}</div>
+            <p class="wb-empty-inline">Noch keine Betriebsmittel in diesem Gewerk.</p>
+          </section>`;
+        }
         return `<section class="wb-tree-group">
-          <div class="wb-tree-group-title"><span class="pill system-${system.toLowerCase()}">${escapeHtml(system)}</span></div>
+          <div class="wb-tree-group-title">${systemPillHtml(project, system)}</div>
           <ul class="wb-tree-list">${html}</ul>
         </section>`;
       })
@@ -725,11 +752,13 @@ export function mountWorkbenchView(
   function nodeSelectHtml(
     project: Project,
     current: string | undefined,
-    options: { exclude?: string; system?: System; includeEmpty?: string } = {},
+    options: { exclude?: string; system?: System; includeEmpty?: string; distributionOnly?: boolean } = {},
   ): string {
+    const defs = resolveProjectDefinitions(project);
     const nodes = project.nodes
       .filter((node) => node.id !== options.exclude)
       .filter((node) => !options.system || node.system === options.system)
+      .filter((node) => !options.distributionOnly || isDistributionType(defs, node.type) || node.id === current)
       .slice()
       .sort((a, b) => a.id.localeCompare(b.id));
     const empty = options.includeEmpty !== undefined
@@ -754,7 +783,9 @@ export function mountWorkbenchView(
   }
 
   function symbolPreviewHtml(symbolId: string | undefined, system: System, type?: NodeType): string {
-    const expected = type ? getExpectedNodeClass(type) : null;
+    const project = store.model;
+    const defs = resolveProjectDefinitions(project);
+    const expected = type ? expectedNodeClass(defs, type) : null;
     const display = resolveSymbolDisplay(
       {
         symbolId: symbolId ?? null,
@@ -771,7 +802,7 @@ export function mountWorkbenchView(
         ? `${entry.label} · ${entry.system} · EN 81346 -${entry.en81346_class} · ${entry.status === 'missing' ? 'Datei fehlt (Platzhalter)' : 'vorhanden'}`
         : 'Nicht im Manifest – Platzhalter, im Tab „Symbole“ zuordenbar';
     return `<div class="wb-symbol-preview-wrap">
-      <svg class="wb-symbol-preview sys-${escapeAttribute(system)}" viewBox="0 0 64 64" role="img" aria-label="Symbolvorschau">${renderSymbolSlot(display, 2, 2, 60)}</svg>
+      <svg class="wb-symbol-preview ${systemCssClass(system)}" style="${systemStyleFor(defs.systemById.get(system))}" viewBox="0 0 64 64" role="img" aria-label="Symbolvorschau">${renderSymbolSlot(display, 2, 2, 60)}</svg>
       <div class="wb-symbol-meta">
         <span class="wb-symbol-status">${escapeHtml(statusText)}</span>
         <span class="wb-field-hint">Symbol-Katalog: Manifest + im Projekt verwendete Symbole. Fehlende Dateien im Tab „Symbole“ hochladen.</span>
@@ -818,6 +849,13 @@ export function mountWorkbenchView(
   // Inspector: Knoten
 
   function nodeFormHtml(project: Project, node: ProjectNode): string {
+    const defs = resolveProjectDefinitions(project);
+    const typeIds = defs.nodeTypes.map((entry) => entry.id);
+    if (!typeIds.includes(node.type)) typeIds.push(node.type);
+    const systemIds = defs.systems.map((entry) => entry.id);
+    if (!systemIds.includes(node.system)) systemIds.push(node.system);
+    const typeLabels = Object.fromEntries(defs.nodeTypes.map((entry) => [entry.id, entry.label || entry.id]));
+    const systemLabels = Object.fromEntries(defs.systems.map((entry) => [entry.id, entry.label || entry.id]));
     const spaceIndex = buildSpaceIndex(project.spaces);
     const resolved = resolveNodeBmk(node, spaceIndex.byId.get(node.location_id));
     const bmk = node.bmk ?? {};
@@ -871,6 +909,7 @@ export function mountWorkbenchView(
       exclude: node.id,
       system: node.system,
       includeEmpty: '— kein technischer Elternteil (Wurzel) —',
+      distributionOnly: true,
     });
     const descendants = new Set<string>();
     {
@@ -888,7 +927,7 @@ export function mountWorkbenchView(
 
     return `<div class="wb-inspector-head">
         <div><span class="wb-eyebrow">Betriebsmittel</span><h2>${escapeHtml(node.id)}</h2></div>
-        <span class="pill system-${node.system.toLowerCase()}">${escapeHtml(node.system)}</span>
+        ${systemPillHtml(project, node.system)}
       </div>
       <form class="wb-form" data-form="node" data-node-id="${escapeAttribute(node.id)}">
         ${sectionHtml(
@@ -896,8 +935,8 @@ export function mountWorkbenchView(
           `<label class="wb-field"><span>ID <em>Bezeichner · strukturdefinierend · eindeutig</em></span>${fieldHtml('id', node.id)}${fieldErrorHtml('id')}<span class="wb-field-hint">Umbenennen zieht alle Referenzen (Kinder, Kabel) automatisch nach.</span></label>
            <label class="wb-field"><span>Name <em>Freitext</em></span><input type="text" name="name" data-field="name" list="wb-name-options" value="${escapeAttribute(node.name ?? '')}" autocomplete="off" />${fieldErrorHtml('name')}</label>
            <div class="wb-grid-2">
-             <label class="wb-field"><span>Typ <em>Schema-Auswahl</em></span><select name="type" data-field="type">${optionsHtml(NODE_TYPES, node.type)}</select>${fieldErrorHtml('type')}</label>
-             <label class="wb-field"><span>Gewerk <em>Schema-Auswahl</em></span><select name="system" data-field="system">${optionsHtml(SYSTEMS, node.system)}</select>${fieldErrorHtml('system')}</label>
+             <label class="wb-field"><span>Typ <em>Projektdefinition</em></span><select name="type" data-field="type">${optionsHtml(typeIds, node.type, typeLabels)}</select>${fieldErrorHtml('type')}</label>
+             <label class="wb-field"><span>Gewerk <em>Projektdefinition</em></span><select name="system" data-field="system">${optionsHtml(systemIds, node.system, systemLabels)}</select>${fieldErrorHtml('system')}</label>
            </div>
            <label class="wb-field"><span>Symbol <em>Katalog (Manifest)</em></span><input type="text" name="symbol" data-field="symbol" list="wb-symbol-options" value="${escapeAttribute(node.symbol ?? '')}" placeholder="Symbol-ID, z. B. elt.socket" autocomplete="off" />${fieldErrorHtml('symbol')}</label>
            <div id="wb-symbol-preview-slot">${symbolPreviewHtml(node.symbol, node.system, node.type)}</div>
@@ -965,7 +1004,7 @@ export function mountWorkbenchView(
 
     return `<div class="wb-inspector-head">
         <div><span class="wb-eyebrow">${edge ? 'Leitung / Kante' : 'Neue Leitung'}</span><h2>${escapeHtml(edge ? edge.id : 'Kabel anlegen')}</h2></div>
-        ${edge ? `<span class="pill system-${edge.system.toLowerCase()}">${escapeHtml(edge.system)}</span>` : ''}
+        ${edge ? systemPillHtml(project, edge.system) : ''}
       </div>
       <form class="wb-form" data-form="edge" data-edge-id="${escapeAttribute(edge?.id ?? '')}">
         ${sectionHtml(
@@ -1009,7 +1048,7 @@ export function mountWorkbenchView(
     const terminalText = typeof terminal === 'string' || typeof terminal === 'number' ? String(terminal) : '';
     return `<div class="wb-inspector-head">
         <div><span class="wb-eyebrow">Port von ${escapeHtml(node.id)}</span><h2>${escapeHtml(port.id)}</h2></div>
-        <span class="pill system-${node.system.toLowerCase()}">${escapeHtml(node.system)}</span>
+        ${systemPillHtml(store.model, node.system)}
       </div>
       <form class="wb-form" data-form="port" data-node-id="${escapeAttribute(node.id)}" data-port-id="${escapeAttribute(port.id)}">
         ${sectionHtml(
@@ -1140,8 +1179,15 @@ export function mountWorkbenchView(
   // Inspector: Palette & Vorlagen
 
   function paletteHtml(project: Project): string {
-    const paletteSystem = (SYSTEMS as readonly string[]).includes(state.paletteSystem) ? state.paletteSystem : 'ELT';
+    const defs = resolveProjectDefinitions(project);
+    const paletteSystem = defs.systemById.has(state.paletteSystem)
+      ? state.paletteSystem
+      : (defs.systems[0]?.id ?? '');
     state.paletteSystem = paletteSystem;
+    const paletteType = defs.nodeTypeById.get(paletteSystem);
+    void paletteType;
+    const systemLabels = Object.fromEntries(defs.systems.map((entry) => [entry.id, entry.label || entry.id]));
+    const typeLabels = Object.fromEntries(defs.nodeTypes.map((entry) => [entry.id, entry.label || entry.id]));
     const selSpaceId = state.selection?.kind === 'space' ? state.selection.id : null;
     const selNodeId = state.selection?.kind === 'node' ? state.selection.id : null;
     const selSpace = selSpaceId ? project.spaces.find((space) => space.id === selSpaceId) : undefined;
@@ -1149,11 +1195,13 @@ export function mountWorkbenchView(
     const firstRoom = project.spaces.find((space) => space.kind === 'room')?.id ?? '';
     const contextRoom = selSpace?.kind === 'room' ? selSpace.id : selNode?.location_id ?? firstRoom;
     const rooms = roomOptions(project, contextRoom);
-    const defaultParent = selNode && selNode.system === paletteSystem ? selNode.id : undefined;
+    const defaultParent =
+      selNode && selNode.system === paletteSystem && isDistributionType(defs, selNode.type) ? selNode.id : undefined;
     const suggestions = deriveDeviceSuggestions(project);
     const parentOptions = nodeSelectHtml(project, defaultParent, {
-      system: paletteSystem,
+      system: paletteSystem || undefined,
       includeEmpty: '— keiner (Wurzel im Gewerk) —',
+      distributionOnly: true,
     });
 
     const suggestionButtons = suggestions
@@ -1164,15 +1212,28 @@ export function mountWorkbenchView(
           : '<span class="wb-palette-placeholder" aria-hidden="true">–</span>';
         return `<button type="button" class="wb-palette-item" data-action="pick-suggestion" data-type="${escapeAttribute(suggestion.type)}" data-system="${escapeAttribute(suggestion.system)}" data-symbol="${escapeAttribute(suggestion.symbol ?? '')}" data-name="${escapeAttribute(suggestion.sampleName ?? '')}" title="${escapeAttribute(entry ? `${entry.label} · EN 81346 -${entry.en81346_class}` : 'Ohne Symbol')}">
           ${preview}
-          <span class="wb-palette-text"><strong>${escapeHtml(suggestion.type)}${suggestion.symbol ? ` · ${escapeHtml(suggestion.symbol)}` : ''}</strong><span>${escapeHtml(suggestion.system)}${entry ? ` · ${escapeHtml(entry.label)}` : ''} · ${suggestion.count}× im Projekt</span></span>
+          <span class="wb-palette-text"><strong>${escapeHtml(typeLabels[suggestion.type] ?? suggestion.type)}${suggestion.symbol ? ` · ${escapeHtml(suggestion.symbol)}` : ''}</strong><span>${escapeHtml(systemLabels[suggestion.system] ?? suggestion.system)}${entry ? ` · ${escapeHtml(entry.label)}` : ''} · ${suggestion.count}× im Projekt</span></span>
         </button>`;
       })
       .join('');
 
-    const typeButtons = NODE_TYPES.map(
-      (type) =>
-        `<button type="button" class="wb-type-btn" data-action="pick-type" data-type="${escapeAttribute(type)}">${escapeHtml(type)}</button>`,
-    ).join('');
+    const typeButtons = defs.nodeTypes
+      .map(
+        (entry) =>
+          `<button type="button" class="wb-type-btn" data-action="pick-type" data-type="${escapeAttribute(entry.id)}" title="${escapeAttribute(`${entry.id} · Rolle ${entry.role}${entry.id_prefix ? ` · Präfix ${entry.id_prefix}` : ''}`)}">${escapeHtml(entry.label || entry.id)}</button>`,
+      )
+      .join('');
+    const needsSchema = defs.systems.length === 0 || defs.nodeTypes.length === 0;
+    const schemaNotice = needsSchema
+      ? `<div class="wb-schema-callout">
+          <strong>Gewerke und Knotentypen fehlen noch.</strong>
+          <span>Lege zuerst in der <button type="button" class="link-btn" data-action="open-definitions">Schema-Verwaltung</button> mindestens ein Gewerk und einen Knotentyp an${store.hasExample ? ' – oder lade die Beispieldaten' : ''}.</span>
+          <div class="wb-empty-actions">
+            <button type="button" class="btn btn-small btn-primary" data-action="open-definitions">Schema verwalten</button>
+            ${store.hasExample ? '<button type="button" class="btn btn-small" data-action="load-example">Beispieldaten laden</button>' : ''}
+          </div>
+        </div>`
+      : '';
 
     const templates = state.myTemplates.length
       ? state.myTemplates
@@ -1192,32 +1253,34 @@ export function mountWorkbenchView(
       </div>
       <div class="wb-palette">
         <p class="wb-field-hint">Kontext wählen – Vorlage oder Typ anklicken. ID, Symbol und Raum werden vorbelegt; alles bleibt im Inspector änderbar.</p>
+        ${schemaNotice}
         <div class="wb-grid-2">
           <label class="wb-field"><span>Raum <em>Referenz</em></span><select id="wb-palette-room" data-field="location_id">${rooms}</select></label>
-          <label class="wb-field"><span>Gewerk <em>für „Nach Typ“ &amp; Elternteil</em></span><select id="wb-palette-system">${optionsHtml(SYSTEMS, paletteSystem)}</select></label>
+          <label class="wb-field"><span>Gewerk <em>für „Nach Typ“ &amp; Elternteil</em></span><select id="wb-palette-system">${optionsHtml(defs.systems.map((entry) => entry.id), paletteSystem, systemLabels)}</select></label>
         </div>
         ${rooms ? '' : '<p class="wb-empty-inline">Noch kein Raum vorhanden. Lege zuerst mit „+ Ort“ ein Gebäude, ein Geschoss und einen Raum an.</p>'}
-        <label class="wb-field"><span>Elternteil (optional) <em>nur gleiches Gewerk</em></span><select id="wb-palette-parent">${parentOptions}</select></label>
+        <label class="wb-field"><span>Elternteil (optional) <em>nur gleiches Gewerk, Rolle distribution</em></span><select id="wb-palette-parent">${parentOptions}</select></label>
         <div class="wb-sublist-head"><strong>Wie im Projekt</strong><span class="wb-field-hint">aus vorhandenen Geräten abgeleitet</span></div>
         <div class="wb-palette-list">${suggestionButtons || '<p class="wb-empty-inline">Noch keine Geräte im Projekt – wähle unten einen Typ.</p>'}</div>
         <div class="wb-sublist-head"><strong>Meine Vorlagen</strong><span class="wb-field-hint">nur für diese Sitzung</span></div>
         <div class="wb-palette-list">${templates}</div>
         <div class="wb-sublist-head"><strong>Nach Typ anlegen</strong><span class="wb-field-hint">Symbol aus ähnlichem Gerät, sonst leer</span></div>
-        <div class="wb-type-grid">${typeButtons}</div>
+        <div class="wb-type-grid">${typeButtons || '<p class="wb-empty-inline">Noch keine Knotentypen definiert.</p>'}</div>
       </div>`;
   }
 
   function symbolPreviewInline(symbolId: string, system: System, type?: NodeType): string {
+    const defs = resolveProjectDefinitions(store.model);
     const display = resolveSymbolDisplay(
       {
         symbolId,
-        expectedClass: type ? getExpectedNodeClass(type) : null,
+        expectedClass: type ? expectedNodeClass(defs, type) : null,
         fallbackLabel: symbolId,
       },
       store.manifestIndex,
       store.symbolStore,
     );
-    return `<svg class="wb-palette-preview sys-${escapeAttribute(system)}" viewBox="0 0 64 64" aria-hidden="true">${renderSymbolSlot(display, 2, 2, 60)}</svg>`;
+    return `<svg class="wb-palette-preview ${systemCssClass(system)}" style="${systemStyleFor(defs.systemById.get(system))}" viewBox="0 0 64 64" aria-hidden="true">${renderSymbolSlot(display, 2, 2, 60)}</svg>`;
   }
 
   // ---------------------------------------------------------------------------
@@ -1311,6 +1374,7 @@ export function mountWorkbenchView(
 
   function projectPanelHtml(project: Project): string {
     const meta = project.meta;
+    const defs = resolveProjectDefinitions(project);
     const issues = store.modelDraft.issues;
     const errorCount = issues.filter((issue) => issue.severity === 'error').length;
     const errorSummary =
@@ -1341,6 +1405,14 @@ export function mountWorkbenchView(
           </div>
         </form>
         ${sectionHtml(
+          'Gewerke & Knotentypen',
+          `<p class="wb-field-hint">${defs.systems.length} Gewerk(e), ${defs.nodeTypes.length} Knotentyp(en) im Projekt definiert. Bezeichnungen, Farben und Strukturrollen bleiben frei anpassbar.</p>
+           <div class="wb-project-actions">
+             <button type="button" class="btn" data-action="open-definitions" id="wb-project-definitions">Schema verwalten</button>
+             ${store.hasExample ? '<button type="button" class="btn" data-action="load-example" id="wb-project-example">Beispieldaten laden</button>' : ''}
+           </div>`,
+        )}
+        ${sectionHtml(
           'Projektdatei',
           `<p class="wb-field-hint">Das aktuelle Arbeitsmodell als kanonische YAML- oder JSON-Datei sichern oder eine bestehende Projektdatei laden. Import und neues Projekt sind per Undo widerrufbar.</p>
            ${importError}
@@ -1352,6 +1424,144 @@ export function mountWorkbenchView(
              <button type="button" class="btn" data-action="export-project" data-format="json" id="wb-project-export-json">Als JSON exportieren</button>
            </div>`,
         )}
+      </div>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Inspector: Schema-/Definitionsverwaltung (Gewerke & Knotentypen)
+
+  function swatchHtml(current: string): string {
+    const normalized = current.trim().toLowerCase();
+    return SYSTEM_COLOR_PRESETS.map(
+      (preset) =>
+        `<button type="button" class="wb-swatch${preset.color.toLowerCase() === normalized ? ' is-active' : ''}" data-action="pick-color" data-color="${preset.color}" title="${escapeAttribute(preset.label)} ${preset.color}" aria-label="Farbe ${escapeAttribute(preset.label)}" style="--swatch:${preset.color}"></button>`,
+    ).join('');
+  }
+
+  function definitionsPanelHtml(project: Project): string {
+    const defs = resolveProjectDefinitions(project);
+    const catalogOptions = NODE_TYPE_CATALOG.map(
+      (entry) =>
+        `<option value="${escapeAttribute(entry.id)}">${escapeHtml(entry.id)} · ${escapeHtml(entry.label)} (${entry.role})</option>`,
+    ).join('');
+    const classOptions = en81346Table.classes
+      .map(
+        (entry) =>
+          `<option value="${escapeAttribute(entry.letter)}">${escapeHtml(entry.letter)} · ${escapeHtml(entry.label)}</option>`,
+      )
+      .join('');
+    const legacyNote =
+      !defs.systemsExplicit || !defs.nodeTypesExplicit
+        ? '<p class="wb-field-hint wb-def-legacy-note">Dieses Projekt enthält noch keine ausdrücklichen Definitionen. Die bisherigen Standardsätze bleiben als Rückfall gültig; die erste Änderung hier schreibt sie fest.</p>'
+        : '';
+    const systemCards = defs.systems
+      .map((entry) => {
+        const usage = systemUsage(project, entry.id);
+        const used = usage.nodes + usage.edges > 0;
+        const usageText = used
+          ? `Verwendet von ${usage.nodes} Betriebsmitteln${usage.edges > 0 ? ` und ${usage.edges} Kabeln` : ''} – nicht löschbar.`
+          : 'Unbenutzt – Löschen möglich.';
+        return `<form class="wb-def-card" data-form="system" data-system-id="${escapeAttribute(entry.id)}">
+          <div class="wb-def-head">
+            <span class="wb-def-id mono">${escapeHtml(entry.id)}</span>
+            ${systemPillHtml(project, entry.id)}
+            <span class="wb-field-hint">ID unveränderlich</span>
+          </div>
+          <div class="wb-grid-2">
+            <label class="wb-field"><span>Bezeichnung</span><input type="text" name="label" value="${escapeAttribute(entry.label)}" required autocomplete="off" /></label>
+            <label class="wb-field"><span>Farbe <em>Hex #RRGGBB</em></span><input type="text" name="color" class="mono" value="${escapeAttribute(entry.color)}" pattern="#[0-9a-fA-F]{6}" maxlength="7" required autocomplete="off" /></label>
+          </div>
+          <div class="wb-swatches" role="group" aria-label="Farbpalette">${swatchHtml(entry.color)}</div>
+          <div class="wb-form-actions">
+            <button type="submit" class="btn btn-small btn-primary">Speichern</button>
+            <button type="button" class="btn btn-small btn-danger" data-action="delete-system" data-id="${escapeAttribute(entry.id)}"${used ? ` disabled title="${escapeAttribute(usageText)}"` : ''}>Löschen</button>
+            <span class="wb-field-hint">${escapeHtml(usageText)}</span>
+          </div>
+        </form>`;
+      })
+      .join('');
+    const usedSystemIds = new Set(defs.systems.map((entry) => entry.id));
+    const defaultColor =
+      SYSTEM_COLOR_PRESETS.find((preset) => ![...usedSystemIds].some((id) => defs.systemById.get(id)?.color.toLowerCase() === preset.color.toLowerCase()))?.color ??
+      SYSTEM_COLOR_PRESETS[0]!.color;
+
+    const typeCards = defs.nodeTypes
+      .map((entry) => {
+        const usage = nodeTypeUsage(project, entry.id);
+        const roleOptions = `<option value="distribution"${entry.role === 'distribution' ? ' selected' : ''}>Verteilend (distribution)</option><option value="field"${entry.role === 'field' ? ' selected' : ''}>Feldgerät (field)</option>`;
+        const currentClass = entry.en81346_class ?? '';
+        const classSelect = `<option value="">— keine —</option>${en81346Table.classes
+          .map(
+            (cls) =>
+              `<option value="${escapeAttribute(cls.letter)}"${cls.letter === currentClass ? ' selected' : ''}>${escapeHtml(cls.letter)} · ${escapeHtml(cls.label)}</option>`,
+          )
+          .join('')}`;
+        return `<form class="wb-def-card" data-form="node-type" data-type-id="${escapeAttribute(entry.id)}">
+          <div class="wb-def-head">
+            <span class="wb-def-id mono">${escapeHtml(entry.id)}</span>
+            <span class="badge type-badge">${entry.role === 'distribution' ? 'distribution' : 'field'}</span>
+            <span class="wb-field-hint">ID unveränderlich</span>
+          </div>
+          <div class="wb-grid-2">
+            <label class="wb-field"><span>Bezeichnung</span><input type="text" name="label" value="${escapeAttribute(entry.label)}" required autocomplete="off" /></label>
+            <label class="wb-field"><span>Strukturrolle</span><select name="role">${roleOptions}</select></label>
+          </div>
+          <div class="wb-grid-2">
+            <label class="wb-field"><span>ID-Präfix <em>optional</em></span><input type="text" name="id_prefix" value="${escapeAttribute(entry.id_prefix ?? '')}" placeholder="z. B. ${escapeAttribute(entry.id)}" autocomplete="off" /></label>
+            <label class="wb-field"><span>EN-81346-Klasse <em>optional</em></span><select name="en81346_class">${classSelect}</select></label>
+          </div>
+          <p class="wb-field-hint"><code>distribution</code> erlaubt technische Kinder, dient als Ringanker-Präferenz und Leistungsbilanz-Knoten; <code>field</code> ist ein Feldgerät ohne Kinder.</p>
+          <div class="wb-form-actions">
+            <button type="submit" class="btn btn-small btn-primary">Speichern</button>
+            <button type="button" class="btn btn-small btn-danger" data-action="delete-node-type" data-id="${escapeAttribute(entry.id)}"${usage > 0 ? ` disabled title="${usage} Betriebsmittel verwenden diesen Typ"` : ''}>Löschen</button>
+            <span class="wb-field-hint">${usage > 0 ? `${usage}× im Projekt verwendet – nicht löschbar.` : 'Unbenutzt – Löschen möglich.'}</span>
+          </div>
+        </form>`;
+      })
+      .join('');
+
+    return `<div class="wb-inspector-head">
+        <div><span class="wb-eyebrow">Schema</span><h2>Gewerke &amp; Knotentypen</h2></div>
+        <button type="button" class="btn btn-small" data-action="close-panel" aria-label="Schema-Verwaltung schließen">✕</button>
+      </div>
+      <div class="wb-project-panel wb-definitions-panel">
+        <p class="wb-field-hint">Gewerke und Knotentypen gehören zum Projekt und bleiben frei benennbar. IDs sind technische Bezeichner (Buchstabe, danach Buchstaben, Ziffern, <code>_</code> oder <code>-</code>) und nach dem Anlegen unveränderlich. Farben werden aus dem Hex-Wert abgeleitet.</p>
+        ${legacyNote}
+        <section class="wb-def-section">
+          <h3 class="wb-def-title">Gewerke <span class="count-badge">${defs.systems.length}</span></h3>
+          ${systemCards || '<p class="wb-empty-inline">Noch keine Gewerke definiert.</p>'}
+          <form class="wb-def-card wb-def-card--new" data-form="system-new">
+            <div class="wb-def-head"><strong>Neues Gewerk</strong></div>
+            <div class="wb-grid-2">
+              <label class="wb-field"><span>ID <em>technisch, eindeutig</em></span><input type="text" name="id" placeholder="z. B. HLK" pattern="[A-Za-z][A-Za-z0-9_\\-]*" required autocomplete="off" /></label>
+              <label class="wb-field"><span>Bezeichnung</span><input type="text" name="label" placeholder="z. B. Heizung / Lüftung / Klima" required autocomplete="off" /></label>
+            </div>
+            <label class="wb-field"><span>Farbe <em>Hex #RRGGBB</em></span><input type="text" name="color" class="mono" value="${defaultColor}" pattern="#[0-9a-fA-F]{6}" maxlength="7" required autocomplete="off" /></label>
+            <div class="wb-swatches" role="group" aria-label="Farbpalette">${swatchHtml(defaultColor)}</div>
+            <div class="wb-form-actions"><button type="submit" class="btn btn-small btn-primary" id="wb-add-system">Gewerk anlegen</button></div>
+          </form>
+        </section>
+        <section class="wb-def-section">
+          <h3 class="wb-def-title">Knotentypen <span class="count-badge">${defs.nodeTypes.length}</span></h3>
+          ${typeCards || '<p class="wb-empty-inline">Noch keine Knotentypen definiert.</p>'}
+          <form class="wb-def-card wb-def-card--new" data-form="node-type-new">
+            <div class="wb-def-head"><strong>Neuer Knotentyp</strong></div>
+            <div class="wb-def-template">
+              <label class="wb-field"><span>Startkatalog-Vorlage <em>optional</em></span><select id="wb-type-template"><option value="">— eigene Definition —</option>${catalogOptions}</select></label>
+              <button type="button" class="btn btn-small" data-action="apply-type-template">Vorlage übernehmen</button>
+            </div>
+            <div class="wb-grid-2">
+              <label class="wb-field"><span>ID <em>technisch, eindeutig</em></span><input type="text" name="id" placeholder="z. B. VENTIL" pattern="[A-Za-z][A-Za-z0-9_\\-]*" required autocomplete="off" /></label>
+              <label class="wb-field"><span>Bezeichnung</span><input type="text" name="label" placeholder="z. B. Stellventil" required autocomplete="off" /></label>
+            </div>
+            <div class="wb-grid-3">
+              <label class="wb-field"><span>Strukturrolle</span><select name="role"><option value="field">Feldgerät (field)</option><option value="distribution">Verteilend (distribution)</option></select></label>
+              <label class="wb-field"><span>ID-Präfix <em>optional</em></span><input type="text" name="id_prefix" placeholder="z. B. VEN" autocomplete="off" /></label>
+              <label class="wb-field"><span>EN-81346-Klasse <em>optional</em></span><select name="en81346_class"><option value="">— keine —</option>${classOptions}</select></label>
+            </div>
+            <div class="wb-form-actions"><button type="submit" class="btn btn-small btn-primary" id="wb-add-node-type">Knotentyp anlegen</button></div>
+          </form>
+        </section>
       </div>`;
   }
 
@@ -1374,6 +1584,10 @@ export function mountWorkbenchView(
       inspectorBody.innerHTML = projectPanelHtml(project);
       return;
     }
+    if (state.panel === 'definitions') {
+      inspectorBody.innerHTML = definitionsPanelHtml(project);
+      return;
+    }
     if (state.panel === 'node-palette') {
       inspectorBody.innerHTML = paletteHtml(project);
       return;
@@ -1390,20 +1604,28 @@ export function mountWorkbenchView(
     }
     const sel = state.selection;
     if (!sel) {
+      const defs = resolveProjectDefinitions(project);
       const emptyProject = project.spaces.length === 0 && project.nodes.length === 0;
+      const missingSchema = defs.systems.length === 0 || defs.nodeTypes.length === 0;
       if (emptyProject) {
         inspectorBody.innerHTML = `<div class="wb-inspector-empty">
           <span class="wb-eyebrow">Inspector</span>
           <h2>Projekt aufbauen</h2>
-          <p>Das Projekt ist noch leer. Lege zuerst ein <strong>Gebäude</strong> an – danach führen <strong>+ Ort</strong> und „Kind anlegen“ über Geschosse und Räume zu den ersten Geräten.</p>
+          <p>${
+            missingSchema
+              ? 'Das Projekt ist noch leer. Lege zuerst <strong>Gewerke</strong> und <strong>Knotentypen</strong> an (oder lade die Beispieldaten) – danach folgen Gebäude, Geschosse, Räume und Geräte.'
+              : 'Das Projekt ist noch leer. Lege zuerst ein <strong>Gebäude</strong> an – danach führen <strong>+ Ort</strong> und „Kind anlegen“ über Geschosse und Räume zu den ersten Geräten.'
+          }</p>
           <div class="wb-empty-actions">
-            <button type="button" class="btn btn-primary" data-action="open-new-space">+ Gebäude anlegen</button>
+            <button type="button" class="btn ${missingSchema ? 'btn-primary' : ''}" data-action="open-definitions" id="wb-empty-definitions">Schema verwalten</button>
+            ${store.hasExample ? '<button type="button" class="btn btn-primary" data-action="load-example" id="wb-empty-example">Beispieldaten laden</button>' : ''}
+            <button type="button" class="btn ${missingSchema ? '' : 'btn-primary'}" data-action="open-new-space">+ Gebäude anlegen</button>
             <button type="button" class="btn" data-action="open-project">Projektangaben &amp; Import/Export</button>
           </div>
           <ul class="wb-tips">
+            <li><strong>Schema:</strong> Gewerke mit frei wählbaren Farben und Knotentypen mit Rolle <code>distribution</code> oder <code>field</code>.</li>
             <li><strong>Orte:</strong> Gebäude → Geschoss → Raum, danach Geräte im Raum.</li>
-            <li><strong>Gewerke:</strong> In der Geräte-Palette wählst du das Gewerk und passende Elternteile.</li>
-            <li><strong>Sichern:</strong> Projektdateien (YAML/JSON) liegen unter „Projekt“.</li>
+            <li><strong>Sichern:</strong> Projektdateien (YAML/JSON) liegen unter „Projekt“; alles ist per Undo widerrufbar.</li>
           </ul>
         </div>`;
         return;
@@ -1415,6 +1637,7 @@ export function mountWorkbenchView(
         <div class="wb-empty-actions">
           <button type="button" class="btn btn-primary" data-action="open-palette">+ Gerät anlegen</button>
           <button type="button" class="btn" data-action="open-new-space">+ Ort anlegen</button>
+          <button type="button" class="btn" data-action="open-definitions">Schema verwalten</button>
           <button type="button" class="btn" data-action="open-project">Projekt &amp; Import/Export</button>
         </div>
         <ul class="wb-tips">
@@ -1890,6 +2113,56 @@ export function mountWorkbenchView(
     paintToolbar();
   }
 
+  function applyDefinitionForm(form: HTMLFormElement): void {
+    const kind = form.dataset.form;
+    if (kind === 'system') {
+      const id = form.dataset.systemId ?? '';
+      const ok = runChange(`Gewerk ${id} speichern`, (current) =>
+        updateSystem(current, id, {
+          label: fieldValue(form, 'label'),
+          color: fieldValue(form, 'color'),
+        }),
+      );
+      if (!ok) paintInspector(true);
+      return;
+    }
+    if (kind === 'system-new') {
+      const ok = runChange('Gewerk anlegen', (current) =>
+        addSystem(current, {
+          id: fieldValue(form, 'id'),
+          label: fieldValue(form, 'label'),
+          color: fieldValue(form, 'color'),
+        }),
+      );
+      void ok;
+      return;
+    }
+    if (kind === 'node-type') {
+      const id = form.dataset.typeId ?? '';
+      const ok = runChange(`Knotentyp ${id} speichern`, (current) =>
+        updateNodeType(current, id, {
+          label: fieldValue(form, 'label'),
+          role: fieldValue(form, 'role') as 'distribution' | 'field',
+          id_prefix: fieldValue(form, 'id_prefix'),
+          en81346_class: fieldValue(form, 'en81346_class'),
+        }),
+      );
+      if (!ok) paintInspector(true);
+      return;
+    }
+    if (kind === 'node-type-new') {
+      runChange('Knotentyp anlegen', (current) =>
+        addNodeType(current, {
+          id: fieldValue(form, 'id'),
+          label: fieldValue(form, 'label'),
+          role: fieldValue(form, 'role'),
+          id_prefix: fieldValue(form, 'id_prefix'),
+          en81346_class: fieldValue(form, 'en81346_class'),
+        }),
+      );
+    }
+  }
+
   inspectorBody?.addEventListener('submit', (event) => {
     if (!inspectorBody) return;
     const form = event.target;
@@ -1902,10 +2175,36 @@ export function mountWorkbenchView(
     else if (kind === 'space') applySpaceForm(form, project);
     else if (kind === 'port') applyPortForm(form, project);
     else if (kind === 'project') applyProjectForm(form);
+    else if (kind === 'system' || kind === 'system-new' || kind === 'node-type' || kind === 'node-type-new') {
+      applyDefinitionForm(form);
+    }
   });
 
   // ---------------------------------------------------------------------------
   // Inspector-Ereignisse: Klicks
+
+  function loadExampleProject(): void {
+    if (!store.hasExample) return;
+    flushSourcePending();
+    const result = store.loadExample();
+    if (!result.valid) {
+      const first = result.issues.find((issue) => issue.severity === 'error');
+      toast('error', first ? `Beispieldaten konnten nicht geladen werden: ${first.message}` : 'Beispieldaten konnten nicht geladen werden.');
+      return;
+    }
+    state.selection = null;
+    state.panel = null;
+    state.newPortOpen = false;
+    state.projectImportError = null;
+    state.navMode = 'spaces';
+    renderedSelectionKey = '';
+    renderedProject = null;
+    paintAfterSelectionChange();
+    const defs = resolveProjectDefinitions(store.model);
+    const firstSystem = defs.systems.find((entry) => store.model.nodes.some((node) => node.system === entry.id))?.id ?? defs.systems[0]?.id;
+    if (firstSystem) state.paletteSystem = firstSystem;
+    toast('ok', 'Beispieldaten geladen – per Undo widerrufbar.');
+  }
 
   function openPalettePanel(): void {
     const selection = state.selection;
@@ -1920,7 +2219,8 @@ export function mountWorkbenchView(
   }
 
   function alignPaletteToSystem(system: System): void {
-    state.paletteSystem = (SYSTEMS as readonly string[]).includes(system) ? system : 'ELT';
+    const defs = resolveProjectDefinitions(store.model);
+    state.paletteSystem = defs.systemById.has(system) ? system : (defs.systems[0]?.id ?? '');
     const systemEl = $<HTMLSelectElement>('#wb-palette-system');
     if (systemEl) systemEl.value = state.paletteSystem;
     const parentEl = $<HTMLSelectElement>('#wb-palette-parent');
@@ -1929,13 +2229,23 @@ export function mountWorkbenchView(
     const current = project.nodes.find((node) => node.id === parentEl.value);
     const keep = current && current.system === state.paletteSystem ? current.id : undefined;
     parentEl.innerHTML = nodeSelectHtml(project, keep, {
-      system: state.paletteSystem,
+      system: state.paletteSystem || undefined,
       includeEmpty: '— keiner (Wurzel im Gewerk) —',
+      distributionOnly: true,
     });
   }
 
   function pickDevice(type: NodeType, system: System, symbol: string | undefined, name: string | undefined): void {
     const project = store.model;
+    const defs = resolveProjectDefinitions(project);
+    if (!defs.systemById.has(system)) {
+      toast('error', 'Bitte zuerst ein Gewerk in der Schema-Verwaltung anlegen.');
+      return;
+    }
+    if (!defs.nodeTypeById.has(type)) {
+      toast('error', 'Bitte zuerst einen Knotentyp in der Schema-Verwaltung anlegen.');
+      return;
+    }
     alignPaletteToSystem(system);
     const roomEl = $<HTMLSelectElement>('#wb-palette-room');
     const parentEl = $<HTMLSelectElement>('#wb-palette-parent');
@@ -1993,6 +2303,59 @@ export function mountWorkbenchView(
       state.newPortOpen = false;
       state.projectImportError = null;
       paintInspector(true);
+      return;
+    }
+    if (action === 'open-definitions') {
+      if (state.mode !== 'work') setMode('work');
+      state.panel = 'definitions';
+      state.newPortOpen = false;
+      state.projectImportError = null;
+      paintInspector(true);
+      return;
+    }
+    if (action === 'load-example') {
+      loadExampleProject();
+      return;
+    }
+    if (action === 'pick-color') {
+      const form = target.closest<HTMLFormElement>('form');
+      const input = form?.querySelector<HTMLInputElement>('input[name="color"]');
+      const color = target.dataset.color;
+      if (input && color) {
+        input.value = color;
+        form?.querySelectorAll<HTMLElement>('.wb-swatch').forEach((swatch) => {
+          swatch.classList.toggle('is-active', swatch.dataset.color?.toLowerCase() === color.toLowerCase());
+        });
+      }
+      return;
+    }
+    if (action === 'apply-type-template') {
+      const form = target.closest<HTMLFormElement>('form[data-form="node-type-new"]');
+      const select = inspectorBody.querySelector<HTMLSelectElement>('#wb-type-template');
+      const entry = NODE_TYPE_CATALOG.find((candidate) => candidate.id === select?.value);
+      if (!form || !entry) {
+        toast('error', 'Bitte zuerst eine Vorlage aus dem Startkatalog wählen.');
+        return;
+      }
+      const setField = (name: string, value: string): void => {
+        const field = form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`);
+        if (field) field.value = value;
+      };
+      setField('id', entry.id);
+      setField('label', entry.label);
+      setField('role', entry.role);
+      setField('id_prefix', entry.id_prefix ?? '');
+      setField('en81346_class', entry.en81346_class ?? '');
+      return;
+    }
+    if (action === 'delete-system') {
+      const id = target.dataset.id ?? '';
+      runChange(`Gewerk ${id} löschen`, (current) => removeSystem(current, id));
+      return;
+    }
+    if (action === 'delete-node-type') {
+      const id = target.dataset.id ?? '';
+      runChange(`Knotentyp ${id} löschen`, (current) => removeNodeType(current, id));
       return;
     }
     if (action === 'new-project') {
@@ -2191,7 +2554,10 @@ export function mountWorkbenchView(
     }
     if (action === 'pick-type') {
       const type = target.dataset.type as NodeType;
-      const system: System = (SYSTEMS as readonly string[]).includes(state.paletteSystem) ? state.paletteSystem : 'ELT';
+      const defs = resolveProjectDefinitions(project);
+      const system: System = defs.systemById.has(state.paletteSystem)
+        ? state.paletteSystem
+        : (defs.systems[0]?.id ?? '');
       const symbol =
         deriveDeviceSuggestions(project).find((entry) => entry.type === type && entry.system === system)?.symbol ??
         mostCommonSymbolForType(project, type);
@@ -2255,7 +2621,11 @@ export function mountWorkbenchView(
     const symbolId =
       form.querySelector<HTMLInputElement>('input[name="symbol"]')?.value.trim() || undefined;
     if (form.dataset.form === 'node') {
-      const system = (form.querySelector<HTMLSelectElement>('select[name="system"]')?.value as System | undefined) ?? 'ELT';
+      const defs = resolveProjectDefinitions(store.model);
+      const system =
+        (form.querySelector<HTMLSelectElement>('select[name="system"]')?.value as System | undefined) ??
+        defs.systems[0]?.id ??
+        '';
       const type = form.querySelector<HTMLSelectElement>('select[name="type"]')?.value as NodeType | undefined;
       slot.innerHTML = symbolPreviewHtml(symbolId, system, type);
     } else if (form.dataset.form === 'port') {
@@ -2426,6 +2796,14 @@ export function mountWorkbenchView(
       state.projectImportError = null;
       if (state.mode !== 'work') setMode('work');
       paintInspector(true);
+    } else if (action === 'open-definitions') {
+      state.panel = 'definitions';
+      state.newPortOpen = false;
+      state.projectImportError = null;
+      if (state.mode !== 'work') setMode('work');
+      paintInspector(true);
+    } else if (action === 'load-example') {
+      loadExampleProject();
     } else if (action === 'undo') {
       if (state.mode === 'source') flushSourcePending();
       state.panel = null;
