@@ -62,7 +62,44 @@
         "label": { "$ref": "#/$defs/nonEmptyString" },
         "role": { "enum": ["distribution", "field"] },
         "id_prefix": { "$ref": "#/$defs/nonEmptyString" },
-        "en81346_class": { "type": "string", "pattern": "^[A-Z]$" }
+        "en81346_class": { "type": "string", "pattern": "^[A-Z]$" },
+        "default_symbol": { "$ref": "#/$defs/nonEmptyString" },
+        "attribute_defs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/attributeDefinition" }
+        }
+      }
+    },
+    "attributeDefinition": {
+      "type": "object",
+      "required": ["key", "label", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "$ref": "#/$defs/definitionId" },
+        "label": { "$ref": "#/$defs/nonEmptyString" },
+        "type": { "enum": ["text", "number", "boolean", "choice"] },
+        "unit": { "$ref": "#/$defs/nonEmptyString" },
+        "choices": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        }
+      },
+      "if": {
+        "properties": { "type": { "const": "choice" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": {
+          "choices": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/nonEmptyString" }
+          }
+        },
+        "required": ["choices"]
       }
     },
     "spaceKind": {
@@ -125,7 +162,12 @@
         "tag": { "$ref": "#/$defs/nonEmptyString" },
         "bmk": { "$ref": "#/$defs/bmk" },
         "name": { "type": "string" },
-        "symbol": { "$ref": "#/$defs/nonEmptyString" },
+        "symbol": {
+          "anyOf": [
+            { "$ref": "#/$defs/nonEmptyString" },
+            { "type": "null" }
+          ]
+        },
         "ports": {
           "type": "array",
           "items": { "$ref": "#/$defs/port" }

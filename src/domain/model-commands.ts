@@ -1,4 +1,5 @@
 import {
+  isAttributeType,
   isNodeTypeRole,
   isValidDefinitionId,
   isValidNodeTypeEnClass,
@@ -9,6 +10,7 @@ import {
 import type {
   Bmk,
   Edge,
+  NodeAttributeDefinition,
   EdgeRole,
   NodeType,
   NodeTypeDefinition,
@@ -128,8 +130,8 @@ function definitionsOf(project: Project): ResolvedProjectDefinitions {
 function withExplicitDefinitions(project: Project): Project {
   const defs = resolveProjectDefinitions(project);
   const next = clone(project);
-  if (!defs.systemsExplicit) next.systems = defs.systems.map((entry) => ({ ...entry }));
-  if (!defs.nodeTypesExplicit) next.node_types = defs.nodeTypes.map((entry) => ({ ...entry }));
+  if (!defs.systemsExplicit) next.systems = structuredClone(defs.systems);
+  if (!defs.nodeTypesExplicit) next.node_types = structuredClone(defs.nodeTypes);
   return next;
 }
 
@@ -189,11 +191,16 @@ function cleanMeta(meta: ProjectMeta): ProjectMeta {
  * werden; alte Dateien ohne diese Felder fallen weiterhin auf den Standardsatz
  * zurück.
  */
-export function createEmptyProject(meta: ProjectMeta): Project {
+export interface EmptyProjectSchema {
+  systems?: readonly SystemDefinition[];
+  node_types?: readonly NodeTypeDefinition[];
+}
+
+export function createEmptyProject(meta: ProjectMeta, schema?: EmptyProjectSchema): Project {
   return {
     meta: cleanMeta(meta),
-    systems: [],
-    node_types: [],
+    systems: schema?.systems ? structuredClone([...schema.systems]) : [],
+    node_types: schema?.node_types ? structuredClone([...schema.node_types]) : [],
     spaces: [],
     nodes: [],
     edges: [],
@@ -292,6 +299,51 @@ export interface NodeTypeDraft {
   role: string;
   id_prefix?: string;
   en81346_class?: string;
+  default_symbol?: string;
+  attribute_defs?: NodeAttributeDefinition[];
+}
+
+function cleanAttributeDefs(defs: readonly NodeAttributeDefinition[] | undefined): NodeAttributeDefinition[] | undefined {
+  if (!defs || defs.length === 0) return undefined;
+  const seen = new Set<string>();
+  const cleaned: NodeAttributeDefinition[] = [];
+  for (const raw of defs) {
+    const key = (raw.key ?? '').trim();
+    if (!key) fail('Attributschlüssel darf nicht leer sein.');
+    if (!isValidDefinitionId(key)) {
+      fail(`Attributschlüssel "${key}" muss mit einem Buchstaben beginnen und darf nur Buchstaben, Ziffern, _ und - enthalten.`);
+    }
+    if (seen.has(key)) fail(`Attributschlüssel "${key}" ist am Knotentyp mehrfach vergeben.`);
+    seen.add(key);
+    const label = (raw.label ?? '').trim();
+    if (!label) fail(`Bezeichnung des Attributs "${key}" darf nicht leer sein.`);
+    const type = raw.type;
+    if (!isAttributeType(type)) {
+      fail(`Unbekannter Attributtyp "${String(type)}" bei "${key}" (erlaubt: text, number, boolean, choice).`);
+    }
+    const unit = (raw.unit ?? '').trim();
+    let choices: string[] | undefined;
+    if (type === 'choice') {
+      const cleanedChoices = (raw.choices ?? []).map((entry) => String(entry).trim()).filter(Boolean);
+      if (cleanedChoices.length === 0) {
+        fail(`Auswahlattribut "${key}" benötigt mindestens eine Auswahlmöglichkeit.`);
+      }
+      if (new Set(cleanedChoices).size !== cleanedChoices.length) {
+        fail(`Auswahlattribut "${key}" enthält doppelte Auswahlmöglichkeiten.`);
+      }
+      choices = cleanedChoices;
+    }
+    cleaned.push(
+      compact({
+        key,
+        label,
+        type,
+        unit: unit || undefined,
+        choices,
+      }) as unknown as NodeAttributeDefinition,
+    );
+  }
+  return cleaned;
 }
 
 function cleanNodeTypeDef(draft: NodeTypeDraft): NodeTypeDefinition {
@@ -308,12 +360,16 @@ function cleanNodeTypeDef(draft: NodeTypeDraft): NodeTypeDefinition {
   if (enClass && !isValidNodeTypeEnClass(enClass)) {
     fail(`Unbekannte EN-81346-Klasse "${enClass}".`);
   }
+  const defaultSymbol = draft.default_symbol?.trim() ?? '';
+  const attributeDefs = cleanAttributeDefs(draft.attribute_defs);
   return compact({
     id,
     label,
     role: draft.role,
     id_prefix: prefix || undefined,
     en81346_class: enClass || undefined,
+    default_symbol: defaultSymbol || undefined,
+    attribute_defs: attributeDefs,
   }) as unknown as NodeTypeDefinition;
 }
 
@@ -326,7 +382,9 @@ export function addNodeType(project: Project, draft: NodeTypeDraft): Project {
   return next;
 }
 
-export type NodeTypePatch = Partial<Pick<NodeTypeDefinition, 'label' | 'role' | 'id_prefix' | 'en81346_class'>>;
+export type NodeTypePatch = Partial<
+  Pick<NodeTypeDefinition, 'label' | 'role' | 'id_prefix' | 'en81346_class' | 'default_symbol' | 'attribute_defs'>
+>;
 
 export function updateNodeType(project: Project, id: string, patch: NodeTypePatch): Project {
   const defs = definitionsOf(project);
@@ -340,6 +398,8 @@ export function updateNodeType(project: Project, id: string, patch: NodeTypePatc
     role: patch.role ?? current.role,
     id_prefix: patch.id_prefix !== undefined ? patch.id_prefix : current.id_prefix,
     en81346_class: patch.en81346_class !== undefined ? patch.en81346_class : current.en81346_class,
+    default_symbol: patch.default_symbol !== undefined ? patch.default_symbol : current.default_symbol,
+    attribute_defs: patch.attribute_defs !== undefined ? patch.attribute_defs : current.attribute_defs,
   });
   if (cleaned.role !== 'distribution') {
     const parent = project.nodes.find(
@@ -370,6 +430,64 @@ export function removeNodeType(project: Project, id: string): Project {
   }
   const next = withExplicitDefinitions(project);
   next.node_types = (next.node_types ?? []).filter((entry) => entry.id !== id);
+  return next;
+}
+
+function sameDefinition(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Ergänzt ein Projekt um fehlende Definitionen aus einer Schema-Datei.
+ * Vorhandene IDs werden nie überschrieben: gleiche Definitionen bleiben
+ * unverändert, abweichende Definitionen führen zur atomaren Ablehnung.
+ */
+export function mergeSchemaDefinitions(
+  project: Project,
+  systems: readonly SystemDefinition[],
+  nodeTypes: readonly NodeTypeDefinition[],
+): Project {
+  const next = withExplicitDefinitions(project);
+  const defs = resolveProjectDefinitions(next);
+  const conflicts: string[] = [];
+  const nextSystems = [...(next.systems ?? [])];
+  const nextTypes = [...(next.node_types ?? [])];
+  const seenSystems = new Set(nextSystems.map((entry) => entry.id));
+  const seenTypes = new Set(nextTypes.map((entry) => entry.id));
+
+  for (const raw of systems) {
+    const incoming = cleanSystemDef({ id: raw.id, label: raw.label, color: raw.color });
+    const existing = defs.systemById.get(incoming.id);
+    if (existing) {
+      const canonical = cleanSystemDef({ id: existing.id, label: existing.label, color: existing.color });
+      if (!sameDefinition(incoming, canonical)) conflicts.push(`Gewerk "${incoming.id}"`);
+      continue;
+    }
+    if (seenSystems.has(incoming.id)) fail(`Gewerk-ID "${incoming.id}" ist in der Schema-Datei mehrfach vergeben.`);
+    seenSystems.add(incoming.id);
+    nextSystems.push(incoming);
+  }
+
+  for (const raw of nodeTypes) {
+    const incoming = cleanNodeTypeDef({ ...raw });
+    const existing = defs.nodeTypeById.get(incoming.id);
+    if (existing) {
+      const canonical = cleanNodeTypeDef({ ...existing });
+      if (!sameDefinition(incoming, canonical)) conflicts.push(`Knotentyp "${incoming.id}"`);
+      continue;
+    }
+    if (seenTypes.has(incoming.id)) fail(`Knotentyp-ID "${incoming.id}" ist in der Schema-Datei mehrfach vergeben.`);
+    seenTypes.add(incoming.id);
+    nextTypes.push(incoming);
+  }
+
+  if (conflicts.length > 0) {
+    fail(
+      `Schema-Konflikt: ${conflicts.join(', ')} ${conflicts.length === 1 ? 'existiert' : 'existieren'} bereits mit abweichender Definition. Die vorhandenen Definitionen bleiben unverändert.`,
+    );
+  }
+  next.systems = nextSystems;
+  next.node_types = nextTypes;
   return next;
 }
 
@@ -455,7 +573,7 @@ export interface NodeDraft {
   system: System;
   location_id: string;
   name?: string;
-  symbol?: string;
+  symbol?: string | null;
   parent_id?: string;
   tag?: string;
   bmk?: Bmk;
@@ -491,7 +609,7 @@ export function addNode(project: Project, draft: NodeDraft): Project {
     system: draft.system,
     location_id: draft.location_id,
     name: draft.name?.trim() || undefined,
-    symbol: draft.symbol?.trim() || undefined,
+    symbol: draft.symbol === null ? null : draft.symbol?.trim() || undefined,
     parent_id: draft.parent_id || undefined,
     tag: draft.tag?.trim() || undefined,
     bmk: draft.bmk,

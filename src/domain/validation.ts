@@ -2,6 +2,7 @@ import { ajv, mapAjvErrors } from './ajv';
 import { formatBmkTag, resolveNodeBmk, type ResolvedNodeBmk } from './bmk';
 import {
   expectedNodeClass,
+  resolveNodeSymbol,
   resolveProjectDefinitions,
   type ResolvedProjectDefinitions,
 } from './definitions';
@@ -438,6 +439,18 @@ function validateDefinitions(
         path: `node_types[${index}].en81346_class`,
       });
     }
+    const attributeKeys = new Set<string>();
+    (entry.attribute_defs ?? []).forEach((attribute, attrIndex) => {
+      if (attributeKeys.has(attribute.key)) {
+        issues.push({
+          severity: 'error',
+          code: 'E_DUPLICATE_ATTRIBUTE_KEY',
+          message: `Attributschlüssel "${attribute.key}" ist am Knotentyp "${entry.id}" mehrfach vergeben.`,
+          path: `node_types[${index}].attribute_defs[${attrIndex}].key`,
+        });
+      }
+      attributeKeys.add(attribute.key);
+    });
   });
 
   project.nodes.forEach((node, index) => {
@@ -483,6 +496,21 @@ function validateSemantics(
   const manifestIndex = options.manifest ? createSymbolIndex(options.manifest) : new Map();
   const defs = resolveProjectDefinitions(project);
   validateDefinitions(project, defs, issues);
+
+  if (options.manifest) {
+    (project.node_types ?? []).forEach((entry, index) => {
+      const symbolId = entry.default_symbol?.trim();
+      if (symbolId && !manifestIndex.has(symbolId)) {
+        issues.push({
+          severity: 'warning',
+          code: 'W_SYMBOL_UNKNOWN',
+          message: `Standardsymbol "${symbolId}" des Knotentyps "${entry.id}" ist nicht im Manifest enthalten; es wird ein Platzhalter gerendert.`,
+          path: `node_types[${index}].default_symbol`,
+          symbolId,
+        });
+      }
+    });
+  }
 
   const { firstSpaceById } = validateSpaces(project, issues);
 
@@ -719,7 +747,8 @@ function validateSemantics(
   const entries = project.nodes.map((node, index) => {
     const resolved = resolveNodeBmk(node, firstSpaceById.get(node.location_id));
     const expectedClass = expectedNodeClass(defs, node.type);
-    return { node, index, resolved, expectedClass };
+    const effectiveSymbol = resolveNodeSymbol(node, defs);
+    return { node, index, resolved, expectedClass, effectiveSymbol };
   });
 
   const resolved: Record<string, ResolvedNodeInfo> = {};
@@ -775,9 +804,9 @@ function validateSemantics(
   }
 
   for (const entry of entries) {
-    const { node, index, expectedClass } = entry;
+    const { node, index, expectedClass, effectiveSymbol } = entry;
     if (expectedClass) {
-      const actual = symbolActualClasses(node.symbol, node.bmk?.product, manifestIndex, table);
+      const actual = symbolActualClasses(effectiveSymbol.symbol ?? undefined, node.bmk?.product, manifestIndex, table);
       const mismatch = actual.find((letter) => letter !== expectedClass);
       if (mismatch) {
         issues.push({
@@ -790,14 +819,19 @@ function validateSemantics(
       }
     }
 
-    if (node.symbol && options.manifest && !manifestIndex.has(node.symbol)) {
+    if (
+      effectiveSymbol.source === 'override' &&
+      effectiveSymbol.symbol &&
+      options.manifest &&
+      !manifestIndex.has(effectiveSymbol.symbol)
+    ) {
       issues.push({
         severity: 'warning',
         code: 'W_SYMBOL_UNKNOWN',
-        message: `Symbol-ID "${node.symbol}" ist nicht im Manifest enthalten; es wird ein Platzhalter gerendert.`,
+        message: `Symbol-ID "${effectiveSymbol.symbol}" ist nicht im Manifest enthalten; es wird ein Platzhalter gerendert.`,
         path: `nodes[${index}].symbol`,
         nodeId: node.id,
-        symbolId: node.symbol,
+        symbolId: effectiveSymbol.symbol,
       });
     }
 

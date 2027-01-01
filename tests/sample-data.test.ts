@@ -393,8 +393,9 @@ describe('Beispieldatensatz (Schema v2, 40 Räume)', () => {
       system: 'ELT',
       parent_id: 'UV-OG-01',
       location_id: 'OG-02',
-      symbol: 'elt.ad',
     });
+    expect(ad.symbol).toBeUndefined();
+    expect(project.node_types?.find((entry) => entry.id === 'AD')?.default_symbol).toBe('elt.ad');
     const sockets = project.nodes.filter((node) =>
       ['S-OG-03-1', 'S-OG-03-2', 'S-OG-04-1', 'S-OG-04-2'].includes(node.id),
     );
@@ -403,14 +404,14 @@ describe('Beispieldatensatz (Schema v2, 40 Räume)', () => {
       expect(socket).toMatchObject({
         type: 'SOCKET',
         parent_id: 'AD-OG-01',
-        symbol: 'elt.socket',
         attrs: { gangs: 3 },
       });
+      expect(socket.symbol).toBeUndefined();
     }
     expect(sockets.map((node) => node.location_id)).toEqual(['OG-03', 'OG-03', 'OG-04', 'OG-04']);
     const lights = project.nodes.filter((node) => ['L-OG-03', 'L-OG-04'].includes(node.id));
     expect(lights.map((node) => node.id)).toEqual(['L-OG-03', 'L-OG-04']);
-    expect(lights.every((node) => node.symbol === 'elt.light' && node.location_id === 'OG-03' || node.location_id === 'OG-04')).toBe(true);
+    expect(lights.every((node) => node.symbol === undefined && node.location_id === 'OG-03' || node.location_id === 'OG-04')).toBe(true);
     expect(project.nodes.filter((node) => node.type === 'LIGHT')).toHaveLength(40);
 
     const edges = project.edges.filter((edge) => edge.id >= 'K-299' && edge.id <= 'K-307');

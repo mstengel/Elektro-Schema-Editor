@@ -1,5 +1,6 @@
 import {
   expectedNodeClass,
+  resolveNodeSymbol,
   resolveProjectDefinitions,
   type ResolvedProjectDefinitions,
 } from './definitions';
@@ -500,7 +501,7 @@ export function buildMissingSymbolsReport(
 
   for (const node of project.nodes) {
     const expectedClass = expectedNodeClass(defs, node.type);
-    const nodeSymbol = node.symbol?.trim() ? node.symbol.trim() : null;
+    const nodeSymbol = resolveNodeSymbol(node, defs).symbol;
     addUsage(nodeSymbol, {
       kind: 'node',
       nodeId: node.id,

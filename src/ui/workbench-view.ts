@@ -7,9 +7,11 @@ import { basicSetup } from 'codemirror';
 import type { ProjectStore } from '../app-store';
 import { formatBmkTag, resolveNodeBmk } from '../domain/bmk';
 import {
+  attributeDefsForType,
   expectedNodeClass,
   isDistributionType,
   NODE_TYPE_CATALOG,
+  resolveNodeSymbol,
   resolveProjectDefinitions,
 } from '../domain/definitions';
 import { en81346Table, getExpectedPortClass } from '../domain/en81346';
@@ -58,12 +60,15 @@ import {
   type SelectionTarget,
 } from '../domain/suggestions';
 import {
+  ATTRIBUTE_TYPES,
   EDGE_ROLES,
   PORT_DIRECTIONS,
   SPACE_KINDS,
+  type AttributeType,
   type Bmk,
   type Edge,
   type EdgeRole,
+  type NodeAttributeDefinition,
   type NodeType,
   type Port,
   type Project,
@@ -98,7 +103,7 @@ interface SessionTemplate {
   label: string;
   type: NodeType;
   system: System;
-  symbol?: string;
+  symbol?: string | null;
   power_w?: number;
   attrs?: Record<string, unknown>;
   ports?: Port[];
@@ -118,12 +123,20 @@ interface WorkbenchState {
   myTemplates: SessionTemplate[];
   paletteSystem: System;
   projectImportError: string | null;
+  schemaImportError: string | null;
 }
 
 const SPACE_KIND_LABELS: Record<SpaceKind, string> = {
   building: 'Gebäude',
   floor: 'Geschoss',
   room: 'Raum',
+};
+
+const ATTRIBUTE_TYPE_LABELS: Record<AttributeType, string> = {
+  text: 'Text',
+  number: 'Zahl',
+  boolean: 'Ja/Nein',
+  choice: 'Auswahl',
 };
 
 const ROLE_LABELS: Record<EdgeRole, string> = {
@@ -212,6 +225,7 @@ export function mountWorkbenchView(
     myTemplates: [],
     paletteSystem: options.system,
     projectImportError: null,
+    schemaImportError: null,
   };
 
   let tables: Record<TableId, TableModel> | null = null;
@@ -545,6 +559,7 @@ export function mountWorkbenchView(
     const searchActive = query.length > 0;
     const bmks = new Map<string, string>();
     const spaceIndex = buildSpaceIndex(project.spaces);
+    const projectDefs = resolveProjectDefinitions(project);
     void bmks;
     void spaceIndex;
 
@@ -555,7 +570,7 @@ export function mountWorkbenchView(
         treeNode.node.type,
         treeNode.node.system,
         treeNode.node.tag ?? '',
-        treeNode.node.symbol ?? '',
+        resolveNodeSymbol(treeNode.node, projectDefs).symbol ?? '',
       ]
         .join(' ')
         .toLowerCase()
@@ -838,6 +853,151 @@ export function mountWorkbenchView(
     return Object.keys(result).length > 0 ? result : undefined;
   }
 
+  function attributeValueCompatible(def: NodeAttributeDefinition, value: unknown): boolean {
+    if (value === undefined) return true;
+    if (def.type === 'text') return typeof value === 'string';
+    if (def.type === 'number') return typeof value === 'number' && Number.isFinite(value);
+    if (def.type === 'boolean') return typeof value === 'boolean';
+    return typeof value === 'string' && (def.choices ?? []).includes(value);
+  }
+
+  function attributeFieldHtml(def: NodeAttributeDefinition, value: unknown): string {
+    const label = `${def.label || def.key}${def.unit ? ` (${def.unit})` : ''}`;
+    const keyAttr = escapeAttribute(def.key);
+    const typeAttr = escapeAttribute(def.type);
+    let control = '';
+    if (def.type === 'boolean') {
+      const current = value === true ? 'true' : value === false ? 'false' : '';
+      control = `<select data-node-attr-key="${keyAttr}" data-node-attr-type="${typeAttr}">
+        <option value=""${current === '' ? ' selected' : ''}>— nicht gesetzt —</option>
+        <option value="true"${current === 'true' ? ' selected' : ''}>Ja</option>
+        <option value="false"${current === 'false' ? ' selected' : ''}>Nein</option>
+      </select>`;
+    } else if (def.type === 'choice') {
+      const current = typeof value === 'string' ? value : '';
+      const choices = def.choices ?? [];
+      control = `<select data-node-attr-key="${keyAttr}" data-node-attr-type="${typeAttr}">
+        <option value=""${current === '' ? ' selected' : ''}>— nicht gesetzt —</option>
+        ${choices.map((choice) => `<option value="${escapeAttribute(choice)}"${choice === current ? ' selected' : ''}>${escapeHtml(choice)}</option>`).join('')}
+      </select>`;
+    } else if (def.type === 'number') {
+      const current = typeof value === 'number' ? String(value) : '';
+      control = `<input type="number" step="any" data-node-attr-key="${keyAttr}" data-node-attr-type="${typeAttr}" value="${escapeAttribute(current)}" autocomplete="off" />`;
+    } else {
+      const current = typeof value === 'string' ? value : '';
+      control = `<input type="text" data-node-attr-key="${keyAttr}" data-node-attr-type="${typeAttr}" value="${escapeAttribute(current)}" autocomplete="off" />`;
+    }
+    return `<label class="wb-field wb-typed-attr"><span>${escapeHtml(label)} <em class="mono">${escapeHtml(def.key)}</em></span>${control}</label>`;
+  }
+
+  function nodeAttrsSectionHtml(
+    project: Project,
+    attrsSource: Record<string, unknown> | undefined,
+    type: NodeType,
+  ): string {
+    const defs = resolveProjectDefinitions(project);
+    const attributeDefs = attributeDefsForType(defs, type);
+    const attrs = attrsSource ?? {};
+    const consumed = new Set<string>();
+    const fields: string[] = [];
+    for (const def of attributeDefs) {
+      const hasValue = Object.prototype.hasOwnProperty.call(attrs, def.key);
+      if (hasValue && !attributeValueCompatible(def, attrs[def.key])) continue;
+      consumed.add(def.key);
+      fields.push(attributeFieldHtml(def, attrs[def.key]));
+    }
+    const extraEntries = Object.entries(attrs).filter(([key]) => !consumed.has(key));
+    const extraAttrs = Object.keys(Object.fromEntries(extraEntries)).length > 0 ? Object.fromEntries(extraEntries) : undefined;
+    const typedBlock = attributeDefs.length
+      ? `<p class="wb-field-hint">Attributumfang des Knotentyps <code>${escapeHtml(type)}</code>. Werte und Notizen bleiben am Knoten; nicht passende oder zusätzliche Werte stehen unter „Weitere Attribute“.</p>
+         ${fields.length > 0 ? `<div class="wb-typed-attrs">${fields.join('')}</div>` : '<p class="wb-empty-inline">Keine passenden Werte für den Attributumfang dieses Typs.</p>'}
+         <div class="wb-sublist-head"><strong>Weitere Attribute</strong><span class="wb-field-hint">frei, bleiben bei Typwechsel erhalten</span></div>`
+      : '<p class="wb-field-hint">Freie Schlüssel-Wert-Paare – nicht schema-relevant, aber in Export und Diagramm verfügbar.</p>';
+    return `<div id="wb-node-attrs">${typedBlock}${attrsRowsHtml(extraAttrs)}</div>`;
+  }
+
+  function rawAttrsFromNodeForm(form: HTMLFormElement, nextType?: NodeType): Record<string, unknown> {
+    const result: Record<string, unknown> = { ...(attrsFromForm(form) ?? {}) };
+    for (const field of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-node-attr-key]')) {
+      const key = field.dataset.nodeAttrKey ?? '';
+      if (!key) continue;
+      const attrType = field.dataset.nodeAttrType as AttributeType | undefined;
+      const raw = field.value.trim();
+      if (!raw) {
+        delete result[key];
+        continue;
+      }
+      if (attrType === 'number') {
+        const value = Number(raw.replace(',', '.'));
+        result[key] = Number.isFinite(value) ? value : raw;
+      } else if (attrType === 'boolean') {
+        result[key] = raw === 'true';
+      } else {
+        result[key] = raw;
+      }
+    }
+    // Beim Typwechsel stammen Werte aus freien Zeilen zunächst als Text. Passt
+    // ein Schlüssel zum neuen Typ, wird der Wert typgerecht gedeutet, damit er
+    // nicht fälschlich unter „Weitere Attribute“ landet (und umgekehrt erhalten bleibt).
+    if (nextType) {
+      const defs = resolveProjectDefinitions(store.model);
+      const nextDefs = new Map(attributeDefsForType(defs, nextType).map((def) => [def.key, def]));
+      for (const [key, value] of Object.entries(result)) {
+        const def = nextDefs.get(key);
+        if (!def || typeof value !== 'string') continue;
+        if (def.type === 'number') {
+          const numeric = Number(value.replace(',', '.'));
+          if (value.trim() !== '' && Number.isFinite(numeric)) result[key] = numeric;
+        } else if (def.type === 'boolean') {
+          if (value === 'true') result[key] = true;
+          else if (value === 'false') result[key] = false;
+        }
+      }
+    }
+    return result;
+  }
+
+  function attrsFromNodeForm(form: HTMLFormElement): Record<string, unknown> | undefined {
+    const result: Record<string, unknown> = { ...(attrsFromForm(form) ?? {}) };
+    for (const field of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-node-attr-key]')) {
+      const key = field.dataset.nodeAttrKey ?? '';
+      if (!key) continue;
+      const attrType = field.dataset.nodeAttrType as AttributeType | undefined;
+      const raw = field.value.trim();
+      if (!raw) {
+        delete result[key];
+        continue;
+      }
+      if (attrType === 'number') {
+        const value = Number(raw.replace(',', '.'));
+        if (!Number.isFinite(value)) {
+          throw new ModelCommandError(`Attribut "${key}" erwartet eine Zahl.`);
+        }
+        result[key] = value;
+      } else if (attrType === 'boolean') {
+        result[key] = raw === 'true';
+      } else {
+        result[key] = raw;
+      }
+    }
+    return Object.keys(result).length > 0 ? result : undefined;
+  }
+
+  function nodeSymbolMode(node: ProjectNode | null): 'inherit' | 'custom' | 'none' {
+    if (!node) return 'inherit';
+    if (node.symbol === null) return 'none';
+    return node.symbol ? 'custom' : 'inherit';
+  }
+
+  function symbolIdForNodeForm(form: HTMLFormElement): string | undefined {
+    const defs = resolveProjectDefinitions(store.model);
+    const type = fieldValue(form, 'type') as NodeType;
+    const mode = (fieldValue(form, 'symbol_mode') || 'inherit') as 'inherit' | 'custom' | 'none';
+    if (mode === 'none') return undefined;
+    if (mode === 'custom') return fieldValue(form, 'symbol') || undefined;
+    return defs.nodeTypeById.get(type)?.default_symbol?.trim() || undefined;
+  }
+
   function sectionHtml(title: string, body: string, open = true): string {
     return `<details class="wb-section"${open ? ' open' : ''}>
       <summary>${escapeHtml(title)}</summary>
@@ -864,6 +1024,11 @@ export function mountWorkbenchView(
     const incoming = project.edges.filter((edge) => edge.to === node.id);
     const impact = nodeDeletionImpact(project, node.id);
     const selectedPortId = state.selection?.kind === 'port' ? state.selection.portId : null;
+    const currentType = defs.nodeTypeById.get(node.type);
+    const defaultSymbol = currentType?.default_symbol?.trim() ?? '';
+    const symbolMode = nodeSymbolMode(node);
+    const effectiveSymbol = resolveNodeSymbol(node, defs).symbol;
+    const inheritLabel = defaultSymbol ? `Typ-Standard (${defaultSymbol})` : 'Typ-Standard (kein Standardsymbol)';
 
     const portRows = ports
       .map(
@@ -938,8 +1103,15 @@ export function mountWorkbenchView(
              <label class="wb-field"><span>Typ <em>Projektdefinition</em></span><select name="type" data-field="type">${optionsHtml(typeIds, node.type, typeLabels)}</select>${fieldErrorHtml('type')}</label>
              <label class="wb-field"><span>Gewerk <em>Projektdefinition</em></span><select name="system" data-field="system">${optionsHtml(systemIds, node.system, systemLabels)}</select>${fieldErrorHtml('system')}</label>
            </div>
-           <label class="wb-field"><span>Symbol <em>Katalog (Manifest)</em></span><input type="text" name="symbol" data-field="symbol" list="wb-symbol-options" value="${escapeAttribute(node.symbol ?? '')}" placeholder="Symbol-ID, z. B. elt.socket" autocomplete="off" />${fieldErrorHtml('symbol')}</label>
-           <div id="wb-symbol-preview-slot">${symbolPreviewHtml(node.symbol, node.system, node.type)}</div>
+           <label class="wb-field"><span>Symbolquelle <em>Typ-Standard, Override oder ausdrücklich keins</em></span><select name="symbol_mode" id="wb-node-symbol-mode">
+             <option value="inherit"${symbolMode === 'inherit' ? ' selected' : ''}>${escapeHtml(inheritLabel)}</option>
+             <option value="custom"${symbolMode === 'custom' ? ' selected' : ''}>Eigenes Symbol (Override)</option>
+             <option value="none"${symbolMode === 'none' ? ' selected' : ''}>Ausdrücklich kein Symbol</option>
+           </select>${fieldErrorHtml('symbol')}</label>
+           <div id="wb-node-symbol-override"${symbolMode === 'custom' ? '' : ' hidden'}>
+             <label class="wb-field"><span>Eigenes Symbol <em>Katalog (Manifest)</em></span><input type="text" name="symbol" data-field="symbol" list="wb-symbol-options" value="${escapeAttribute(typeof node.symbol === 'string' ? node.symbol : '')}" placeholder="Symbol-ID, z. B. elt.socket" autocomplete="off"${symbolMode === 'custom' ? '' : ' disabled'} /></label>
+           </div>
+           <div id="wb-symbol-preview-slot">${symbolPreviewHtml(effectiveSymbol ?? undefined, node.system, node.type)}</div>
            <label class="wb-field"><span>Tag <em>abgeleitet oder eigener Wert (Freitext)</em></span>${fieldHtml('tag', node.tag ?? '')}${fieldErrorHtml('tag')}<span class="wb-field-hint">Abgeleitet: <code>${escapeHtml(resolved.tagSource === 'explicit' ? resolved.tag : formatBmkTag(resolved.bmk))}</code> · BMK: <code>${escapeHtml(formatBmkTag(resolved.bmk))}</code></span></label>
            <details class="wb-subdetails"><summary>BMK überschreiben (optional)</summary>
              <div class="wb-grid-3">
@@ -971,8 +1143,8 @@ export function mountWorkbenchView(
         )}
         ${sectionHtml(
           'Zusatzattribute & Notizen',
-          `<p class="wb-field-hint">Freie Schlüssel-Wert-Paare – nicht schema-relevant, aber in Export und Diagramm verfügbar.</p>${attrsRowsHtml(node.attrs)}`,
-          false,
+          nodeAttrsSectionHtml(project, node.attrs, node.type),
+          attributeDefsForType(defs, node.type).length > 0,
         )}
         <div class="wb-form-actions wb-form-actions--sticky">
           <button type="submit" class="btn btn-primary" id="wb-node-save">Änderungen speichern</button>
@@ -1372,6 +1544,60 @@ export function mountWorkbenchView(
     }
   }
 
+  function exportSchemaFile(): void {
+    try {
+      const text = store.exportSchema();
+      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `schema-${projectFileBase(store.model.meta.project)}.json`;
+      anchor.style.display = 'none';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      state.schemaImportError = null;
+      toast('ok', 'Schema exportiert.');
+    } catch (error) {
+      state.schemaImportError = `Schema-Export nicht möglich: ${commandError(error)}`;
+      paintInspector(true);
+      toast('error', state.schemaImportError);
+    }
+  }
+
+  async function importSchemaTemplateFile(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (disposed) return;
+      const analysis = store.importSchema(text);
+      if (!analysis.valid) {
+        const errors = analysis.issues
+          .filter((issue) => issue.severity === 'error')
+          .slice(0, 6)
+          .map((issue) => `${issue.code}: ${issue.message}`);
+        state.schemaImportError = `Import von „${file.name}“ abgelehnt – das Projekt bleibt unverändert.${
+          errors.length > 0 ? `\n${errors.join('\n')}` : ''
+        }`;
+        paintInspector(true);
+        toast('error', `Schema-Import abgelehnt: ${errors[0] ?? 'ungültige Schema-Datei'}`);
+        return;
+      }
+      state.schemaImportError = null;
+      paintAfterSelectionChange();
+      toast('ok', `Schema aus „${file.name}“ ergänzt – per Undo widerrufbar.`);
+    } catch (error) {
+      if (disposed) return;
+      state.schemaImportError = `Datei konnte nicht gelesen werden: ${commandError(error)}`;
+      paintInspector(true);
+      toast('error', state.schemaImportError);
+    } finally {
+      input.value = '';
+    }
+  }
+
   function projectPanelHtml(project: Project): string {
     const meta = project.meta;
     const defs = resolveProjectDefinitions(project);
@@ -1418,6 +1644,7 @@ export function mountWorkbenchView(
            ${importError}
            <div class="wb-project-actions">
              <button type="button" class="btn" data-action="new-project" id="wb-project-new">Neues leeres Projekt</button>
+             <button type="button" class="btn" data-action="new-project-with-schema" id="wb-project-new-with-schema">Neues Projekt mit Schema</button>
              <button type="button" class="btn" data-action="import-project" id="wb-project-import">Projekt importieren …</button>
              <input type="file" id="wb-project-file" accept=".yaml,.yml,.json,application/json,application/yaml,text/yaml,text/x-yaml" hidden />
              <button type="button" class="btn" data-action="export-project" data-format="yaml" id="wb-project-export-yaml">Als YAML exportieren</button>
@@ -1436,6 +1663,48 @@ export function mountWorkbenchView(
       (preset) =>
         `<button type="button" class="wb-swatch${preset.color.toLowerCase() === normalized ? ' is-active' : ''}" data-action="pick-color" data-color="${preset.color}" title="${escapeAttribute(preset.label)} ${preset.color}" aria-label="Farbe ${escapeAttribute(preset.label)}" style="--swatch:${preset.color}"></button>`,
     ).join('');
+  }
+
+  function attributeDefRowHtml(def: NodeAttributeDefinition): string {
+    const typeOptions = ATTRIBUTE_TYPES.map(
+      (type) =>
+        `<option value="${type}"${type === def.type ? ' selected' : ''}>${escapeHtml(ATTRIBUTE_TYPE_LABELS[type])}</option>`,
+    ).join('');
+    const choicesDisabled = def.type === 'choice' ? '' : ' disabled';
+    const choicesPlaceholder = def.type === 'choice' ? 'Auswahl, komma-getrennt' : 'nur bei Typ Auswahl';
+    return `<div class="wb-attrdef-row">
+      <input type="text" data-attrdef-key value="${escapeAttribute(def.key)}" placeholder="Schlüssel, z. B. voltage_v" pattern="[A-Za-z][A-Za-z0-9_\\-]*" aria-label="Attributschlüssel" autocomplete="off" />
+      <input type="text" data-attrdef-label value="${escapeAttribute(def.label)}" placeholder="Bezeichnung" aria-label="Attributbezeichnung" autocomplete="off" />
+      <select data-attrdef-type aria-label="Attributtyp">${typeOptions}</select>
+      <input type="text" data-attrdef-unit value="${escapeAttribute(def.unit ?? '')}" placeholder="Einheit (optional)" aria-label="Einheit" autocomplete="off" />
+      <input type="text" data-attrdef-choices value="${escapeAttribute((def.choices ?? []).join(', '))}" placeholder="${choicesPlaceholder}" aria-label="Auswahlmöglichkeiten" autocomplete="off"${choicesDisabled} />
+      <button type="button" class="btn btn-small btn-danger" data-action="remove-attribute-def" title="Attributdefinition entfernen (Knotenwerte bleiben erhalten)">×</button>
+    </div>`;
+  }
+
+  function attributeDefRowsHtml(defs: readonly NodeAttributeDefinition[] | undefined): string {
+    return (defs ?? []).map(attributeDefRowHtml).join('');
+  }
+
+  function attributeDefsFromForm(form: HTMLFormElement): NodeAttributeDefinition[] | undefined {
+    const rows = [...form.querySelectorAll<HTMLElement>('.wb-attrdef-row')];
+    if (rows.length === 0) return undefined;
+    return rows.map((row) => {
+      const type = (row.querySelector<HTMLSelectElement>('[data-attrdef-type]')?.value ?? 'text') as AttributeType;
+      const choicesText = row.querySelector<HTMLInputElement>('[data-attrdef-choices]')?.value ?? '';
+      const def: NodeAttributeDefinition = {
+        key: row.querySelector<HTMLInputElement>('[data-attrdef-key]')?.value.trim() ?? '',
+        label: row.querySelector<HTMLInputElement>('[data-attrdef-label]')?.value.trim() ?? '',
+        type,
+        ...(row.querySelector<HTMLInputElement>('[data-attrdef-unit]')?.value.trim()
+          ? { unit: row.querySelector<HTMLInputElement>('[data-attrdef-unit]')!.value.trim() }
+          : {}),
+        ...(type === 'choice'
+          ? { choices: choicesText.split(',').map((entry) => entry.trim()).filter(Boolean) }
+          : {}),
+      };
+      return def;
+    });
   }
 
   function definitionsPanelHtml(project: Project): string {
@@ -1510,6 +1779,17 @@ export function mountWorkbenchView(
             <label class="wb-field"><span>ID-Präfix <em>optional</em></span><input type="text" name="id_prefix" value="${escapeAttribute(entry.id_prefix ?? '')}" placeholder="z. B. ${escapeAttribute(entry.id)}" autocomplete="off" /></label>
             <label class="wb-field"><span>EN-81346-Klasse <em>optional</em></span><select name="en81346_class">${classSelect}</select></label>
           </div>
+          <div class="wb-grid-2">
+            <label class="wb-field"><span>Standardsymbol <em>optional, Manifest-ID</em></span><input type="text" name="default_symbol" data-field="default_symbol" list="wb-symbol-options" value="${escapeAttribute(entry.default_symbol ?? '')}" placeholder="z. B. elt.light" autocomplete="off" /></label>
+            <div class="wb-def-symbol-preview">${symbolPreviewHtml(entry.default_symbol, '', entry.id)}</div>
+          </div>
+          <p class="wb-field-hint">Knoten ohne eigenen Symbolwert erben dieses Standardsymbol; ein eigener Wert oder „kein Symbol“ übersteuert es am Knoten.</p>
+          <div class="wb-attrdef-editor">
+            <div class="wb-sublist-head"><strong>Zusatzattribute <span class="muted">(${(entry.attribute_defs ?? []).length})</span></strong><span class="wb-field-hint">Umfang am Typ – Werte bleiben am Knoten</span></div>
+            <div class="wb-attrdef-rows">${attributeDefRowsHtml(entry.attribute_defs)}</div>
+            <button type="button" class="btn btn-small" data-action="add-attribute-def">+ Attributdefinition</button>
+            <p class="wb-field-hint">Schlüssel, Bezeichnung, Typ und optional Einheit bzw. Auswahlmöglichkeiten. Entfernen löscht keine Knotenwerte.</p>
+          </div>
           <p class="wb-field-hint"><code>distribution</code> erlaubt technische Kinder, dient als Ringanker-Präferenz und Leistungsbilanz-Knoten; <code>field</code> ist ein Feldgerät ohne Kinder.</p>
           <div class="wb-form-actions">
             <button type="submit" class="btn btn-small btn-primary">Speichern</button>
@@ -1527,6 +1807,17 @@ export function mountWorkbenchView(
       <div class="wb-project-panel wb-definitions-panel">
         <p class="wb-field-hint">Gewerke und Knotentypen gehören zum Projekt und bleiben frei benennbar. IDs sind technische Bezeichner (Buchstabe, danach Buchstaben, Ziffern, <code>_</code> oder <code>-</code>) und nach dem Anlegen unveränderlich. Farben werden aus dem Hex-Wert abgeleitet.</p>
         ${legacyNote}
+        <section class="wb-def-section">
+          <h3 class="wb-def-title">Schema teilen</h3>
+          <p class="wb-field-hint">Exportiert nur Gewerke und Knotentypen (inklusive Standardsymbolen und Attributdefinitionen) als JSON-Vorlage. Beim Import werden fehlende IDs ergänzt; abweichende vorhandene IDs lehnen die Datei insgesamt ab.</p>
+          ${state.schemaImportError ? `<div class="wb-project-error" id="wb-schema-import-error" role="alert">${escapeHtml(state.schemaImportError)}</div>` : ''}
+          <div class="wb-project-actions">
+            <button type="button" class="btn btn-small" data-action="export-schema" id="wb-schema-export">Schema exportieren …</button>
+            <button type="button" class="btn btn-small" data-action="import-schema" id="wb-schema-import">Schema importieren …</button>
+            <button type="button" class="btn btn-small" data-action="new-project-with-schema" id="wb-schema-new-project">Neues Projekt mit diesem Schema</button>
+            <input type="file" id="wb-schema-file" accept=".json,application/json" hidden />
+          </div>
+        </section>
         <section class="wb-def-section">
           <h3 class="wb-def-title">Gewerke <span class="count-badge">${defs.systems.length}</span></h3>
           ${systemCards || '<p class="wb-empty-inline">Noch keine Gewerke definiert.</p>'}
@@ -1558,6 +1849,15 @@ export function mountWorkbenchView(
               <label class="wb-field"><span>Strukturrolle</span><select name="role"><option value="field">Feldgerät (field)</option><option value="distribution">Verteilend (distribution)</option></select></label>
               <label class="wb-field"><span>ID-Präfix <em>optional</em></span><input type="text" name="id_prefix" placeholder="z. B. VEN" autocomplete="off" /></label>
               <label class="wb-field"><span>EN-81346-Klasse <em>optional</em></span><select name="en81346_class"><option value="">— keine —</option>${classOptions}</select></label>
+            </div>
+            <div class="wb-grid-2">
+              <label class="wb-field"><span>Standardsymbol <em>optional, Manifest-ID</em></span><input type="text" name="default_symbol" data-field="default_symbol" list="wb-symbol-options" placeholder="z. B. hlk.valve" autocomplete="off" /></label>
+              <div class="wb-def-symbol-preview">${symbolPreviewHtml(undefined, '', undefined)}</div>
+            </div>
+            <div class="wb-attrdef-editor">
+              <div class="wb-sublist-head"><strong>Zusatzattribute</strong><span class="wb-field-hint">optional, leer lassen für freie Attribute</span></div>
+              <div class="wb-attrdef-rows"></div>
+              <button type="button" class="btn btn-small" data-action="add-attribute-def">+ Attributdefinition</button>
             </div>
             <div class="wb-form-actions"><button type="submit" class="btn btn-small btn-primary" id="wb-add-node-type">Knotentyp anlegen</button></div>
           </form>
@@ -1726,8 +2026,14 @@ export function mountWorkbenchView(
     const manifestSymbols = store.manifest?.symbols ?? [];
     const manifestIds = new Set(manifestSymbols.map((entry) => entry.id));
     const extraSymbols = new Set<string>();
+    const projectDefs = resolveProjectDefinitions(project);
+    for (const entry of projectDefs.nodeTypes) {
+      const defaultSymbol = entry.default_symbol?.trim();
+      if (defaultSymbol && !manifestIds.has(defaultSymbol)) extraSymbols.add(defaultSymbol);
+    }
     for (const node of project.nodes) {
-      if (node.symbol && !manifestIds.has(node.symbol)) extraSymbols.add(node.symbol);
+      const symbol = resolveNodeSymbol(node, projectDefs).symbol;
+      if (symbol && !manifestIds.has(symbol)) extraSymbols.add(symbol);
       for (const port of node.ports ?? []) {
         if (port.symbol && !manifestIds.has(port.symbol)) extraSymbols.add(port.symbol);
       }
@@ -1923,18 +2229,27 @@ export function mountWorkbenchView(
             ...(bmkProduct ? { product: bmkProduct } : {}),
           }
         : undefined;
+    const symbolMode = (fieldValue(form, 'symbol_mode') || 'inherit') as 'inherit' | 'custom' | 'none';
+    const symbol = symbolMode === 'none' ? null : symbolMode === 'custom' ? fieldValue(form, 'symbol') || undefined : undefined;
+    let attrs: Record<string, unknown> | undefined;
+    try {
+      attrs = attrsFromNodeForm(form);
+    } catch (error) {
+      toast('error', commandError(error));
+      return;
+    }
     const patch = {
       id,
       name: fieldValue(form, 'name') || undefined,
       type: fieldValue(form, 'type') as NodeType,
       system: fieldValue(form, 'system') as System,
-      symbol: fieldValue(form, 'symbol') || undefined,
+      symbol,
       tag: fieldValue(form, 'tag') || undefined,
       bmk,
       location_id: locationId,
       parent_id: fieldValue(form, 'parent_id') || undefined,
       power_w: power,
-      attrs: attrsFromForm(form),
+      attrs,
     };
     if (runChange('Gerät speichern', (current) => updateNode(current, oldId, patch))) {
       state.selection = { kind: 'node', id };
@@ -2145,6 +2460,8 @@ export function mountWorkbenchView(
           role: fieldValue(form, 'role') as 'distribution' | 'field',
           id_prefix: fieldValue(form, 'id_prefix'),
           en81346_class: fieldValue(form, 'en81346_class'),
+          default_symbol: fieldValue(form, 'default_symbol'),
+          attribute_defs: attributeDefsFromForm(form),
         }),
       );
       if (!ok) paintInspector(true);
@@ -2158,6 +2475,8 @@ export function mountWorkbenchView(
           role: fieldValue(form, 'role'),
           id_prefix: fieldValue(form, 'id_prefix'),
           en81346_class: fieldValue(form, 'en81346_class'),
+          default_symbol: fieldValue(form, 'default_symbol'),
+          attribute_defs: attributeDefsFromForm(form),
         }),
       );
     }
@@ -2235,6 +2554,13 @@ export function mountWorkbenchView(
     });
   }
 
+  function symbolOverrideForNewNode(type: NodeType, symbol: string | undefined): string | undefined {
+    if (!symbol) return undefined;
+    const defs = resolveProjectDefinitions(store.model);
+    const fallback = defs.nodeTypeById.get(type)?.default_symbol?.trim() ?? '';
+    return symbol.trim() === fallback ? undefined : symbol;
+  }
+
   function pickDevice(type: NodeType, system: System, symbol: string | undefined, name: string | undefined): void {
     const project = store.model;
     const defs = resolveProjectDefinitions(project);
@@ -2246,6 +2572,7 @@ export function mountWorkbenchView(
       toast('error', 'Bitte zuerst einen Knotentyp in der Schema-Verwaltung anlegen.');
       return;
     }
+    symbol = symbolOverrideForNewNode(type, symbol);
     alignPaletteToSystem(system);
     const roomEl = $<HTMLSelectElement>('#wb-palette-room');
     const parentEl = $<HTMLSelectElement>('#wb-palette-parent');
@@ -2346,6 +2673,11 @@ export function mountWorkbenchView(
       setField('role', entry.role);
       setField('id_prefix', entry.id_prefix ?? '');
       setField('en81346_class', entry.en81346_class ?? '');
+      setField('default_symbol', entry.default_symbol ?? '');
+      const attrRows = form.querySelector<HTMLElement>('.wb-attrdef-rows');
+      if (attrRows) attrRows.innerHTML = attributeDefRowsHtml(entry.attribute_defs);
+      const preview = form.querySelector<HTMLElement>('.wb-def-symbol-preview');
+      if (preview) preview.innerHTML = symbolPreviewHtml(entry.default_symbol, '', entry.id);
       return;
     }
     if (action === 'delete-system') {
@@ -2358,9 +2690,35 @@ export function mountWorkbenchView(
       runChange(`Knotentyp ${id} löschen`, (current) => removeNodeType(current, id));
       return;
     }
-    if (action === 'new-project') {
-      store.newProject();
+    if (action === 'add-attribute-def') {
+      const form = target.closest<HTMLFormElement>('form');
+      const rows = form?.querySelector<HTMLElement>('.wb-attrdef-rows');
+      if (rows) {
+        rows.insertAdjacentHTML(
+          'beforeend',
+          attributeDefRowHtml({ key: '', label: '', type: 'text' }),
+        );
+        rows.lastElementChild?.querySelector<HTMLInputElement>('[data-attrdef-key]')?.focus();
+      }
+      return;
+    }
+    if (action === 'remove-attribute-def') {
+      target.closest<HTMLElement>('.wb-attrdef-row')?.remove();
+      return;
+    }
+    if (action === 'export-schema') {
+      exportSchemaFile();
+      return;
+    }
+    if (action === 'import-schema') {
+      $<HTMLInputElement>('#wb-schema-file')?.click();
+      return;
+    }
+    if (action === 'new-project' || action === 'new-project-with-schema') {
+      const withSchema = action === 'new-project-with-schema';
+      store.newProject({}, { withSchema });
       state.projectImportError = null;
+      state.schemaImportError = null;
       state.selection = null;
       state.panel = null;
       state.newPortOpen = false;
@@ -2370,7 +2728,12 @@ export function mountWorkbenchView(
       state.tableQuery = '';
       if (tableFilter) tableFilter.value = '';
       paintAfterSelectionChange();
-      toast('ok', 'Neues leeres Projekt angelegt – per Undo widerrufbar.');
+      toast(
+        'ok',
+        withSchema
+          ? 'Neues Projekt mit Schema angelegt – per Undo widerrufbar.'
+          : 'Neues leeres Projekt angelegt – per Undo widerrufbar.',
+      );
       return;
     }
     if (action === 'import-project') {
@@ -2528,7 +2891,7 @@ export function mountWorkbenchView(
       const node = project.nodes.find((entry) => entry.id === sel.id);
       if (!node) return;
       const template: SessionTemplate = {
-        label: `${node.type} · ${node.system}${node.symbol ? ` · ${node.symbol}` : ''}`,
+        label: `${node.type} · ${node.system}${resolveNodeSymbol(node, resolveProjectDefinitions(project)).symbol ? ` · ${resolveNodeSymbol(node, resolveProjectDefinitions(project)).symbol}` : ''}`,
         type: node.type,
         system: node.system,
         symbol: node.symbol,
@@ -2618,8 +2981,6 @@ export function mountWorkbenchView(
     const form = field.closest<HTMLFormElement>('form');
     const slot = form?.querySelector<HTMLElement>('#wb-symbol-preview-slot');
     if (!form || !slot) return;
-    const symbolId =
-      form.querySelector<HTMLInputElement>('input[name="symbol"]')?.value.trim() || undefined;
     if (form.dataset.form === 'node') {
       const defs = resolveProjectDefinitions(store.model);
       const system =
@@ -2627,13 +2988,32 @@ export function mountWorkbenchView(
         defs.systems[0]?.id ??
         '';
       const type = form.querySelector<HTMLSelectElement>('select[name="type"]')?.value as NodeType | undefined;
-      slot.innerHTML = symbolPreviewHtml(symbolId, system, type);
+      slot.innerHTML = symbolPreviewHtml(symbolIdForNodeForm(form), system, type);
     } else if (form.dataset.form === 'port') {
+      const symbolId =
+        form.querySelector<HTMLInputElement>('input[name="symbol"]')?.value.trim() || undefined;
       const nodeId = form.dataset.nodeId ?? '';
       const node = store.model.nodes.find((entry) => entry.id === nodeId);
       if (node) slot.innerHTML = symbolPreviewHtml(symbolId, node.system);
     }
   }
+
+  inspectorBody?.addEventListener('input', (event) => {
+    if (!inspectorBody) return;
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    if (target.name === 'default_symbol') {
+      const form = target.closest<HTMLFormElement>('form');
+      const preview = form?.querySelector<HTMLElement>('.wb-def-symbol-preview');
+      if (form && preview) {
+        preview.innerHTML = symbolPreviewHtml(
+          target.value.trim() || undefined,
+          '',
+          form.dataset.typeId || undefined,
+        );
+      }
+    }
+  });
 
   inspectorBody?.addEventListener('change', (event) => {
     if (!inspectorBody) return;
@@ -2642,13 +3022,56 @@ export function mountWorkbenchView(
       void importProjectFile(target);
       return;
     }
+    if (target instanceof HTMLInputElement && target.id === 'wb-schema-file') {
+      void importSchemaTemplateFile(target);
+      return;
+    }
     if (!(target instanceof HTMLSelectElement)) return;
+    if (target.id === 'wb-node-symbol-mode') {
+      const form = target.closest<HTMLFormElement>('form[data-form="node"]');
+      if (form) {
+        const custom = target.value === 'custom';
+        const override = form.querySelector<HTMLElement>('#wb-node-symbol-override');
+        const input = form.querySelector<HTMLInputElement>('input[name="symbol"]');
+        if (override) override.hidden = !custom;
+        if (input) input.disabled = !custom;
+        refreshSymbolPreview(target);
+      }
+      return;
+    }
     if (target.id === 'wb-palette-system') {
       alignPaletteToSystem(target.value as System);
       return;
     }
+    if (target.matches('[data-attrdef-type]')) {
+      const row = target.closest<HTMLElement>('.wb-attrdef-row');
+      const choices = row?.querySelector<HTMLInputElement>('[data-attrdef-choices]');
+      if (choices) {
+        choices.disabled = target.value !== 'choice';
+        choices.placeholder = target.value === 'choice' ? 'Auswahl, komma-getrennt' : 'nur bei Typ Auswahl';
+      }
+      return;
+    }
     if (target.name === 'type' || target.name === 'system') {
-      if (target.closest('form[data-form="node"]')) refreshSymbolPreview(target);
+      const form = target.closest<HTMLFormElement>('form[data-form="node"]');
+      if (form) {
+        if (target.name === 'type') {
+          const nextType = target.value as NodeType;
+          const rawAttrs = rawAttrsFromNodeForm(form, nextType);
+          const attrsContainer = form.querySelector<HTMLElement>('#wb-node-attrs');
+          if (attrsContainer) {
+            attrsContainer.outerHTML = nodeAttrsSectionHtml(store.model, rawAttrs, nextType);
+          }
+          const inheritOption = form.querySelector<HTMLOptionElement>('#wb-node-symbol-mode option[value="inherit"]');
+          if (inheritOption) {
+            const defaultSymbol = resolveProjectDefinitions(store.model).nodeTypeById.get(nextType)?.default_symbol?.trim() ?? '';
+            inheritOption.textContent = defaultSymbol
+              ? `Typ-Standard (${defaultSymbol})`
+              : 'Typ-Standard (kein Standardsymbol)';
+          }
+        }
+        refreshSymbolPreview(target);
+      }
       return;
     }
     if (target.id === 'wb-space-kind') {

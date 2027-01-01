@@ -1,3 +1,4 @@
+import { resolveNodeSymbol, resolveProjectDefinitions } from './definitions';
 import type { ValidationIssue } from './issues';
 import type { NodeType, Project, System } from './types';
 
@@ -17,8 +18,9 @@ export interface DeviceSuggestion {
  */
 export function deriveDeviceSuggestions(project: Project, limit = 12): DeviceSuggestion[] {
   const groups = new Map<string, { suggestion: DeviceSuggestion; names: Map<string, number> }>();
+  const defs = resolveProjectDefinitions(project);
   for (const node of project.nodes) {
-    const symbol = node.symbol ?? '';
+    const symbol = resolveNodeSymbol(node, defs).symbol ?? '';
     const key = `${node.type}|${node.system}|${symbol}`;
     let group = groups.get(key);
     if (!group) {
@@ -27,7 +29,7 @@ export function deriveDeviceSuggestions(project: Project, limit = 12): DeviceSug
           key,
           type: node.type,
           system: node.system,
-          symbol: node.symbol,
+          ...(symbol ? { symbol } : {}),
           count: 0,
         },
         names: new Map(),
@@ -57,8 +59,11 @@ export function deriveDeviceSuggestions(project: Project, limit = 12): DeviceSug
  */
 export function mostCommonSymbolForType(project: Project, type: NodeType): string | undefined {
   const counts = new Map<string, number>();
+  const defs = resolveProjectDefinitions(project);
   for (const node of project.nodes) {
-    if (node.type === type && node.symbol) counts.set(node.symbol, (counts.get(node.symbol) ?? 0) + 1);
+    if (node.type !== type) continue;
+    const symbol = resolveNodeSymbol(node, defs).symbol;
+    if (symbol) counts.set(symbol, (counts.get(symbol) ?? 0) + 1);
   }
   let best: string | undefined;
   let bestCount = 0;
@@ -159,7 +164,8 @@ export function resolveIssueTarget(issue: ValidationIssue, project: Project | nu
   if (byPath) return byPath;
   if (!project) return null;
   if (issue.symbolId) {
-    const node = project.nodes.find((entry) => entry.symbol === issue.symbolId);
+    const defs = resolveProjectDefinitions(project);
+    const node = project.nodes.find((entry) => resolveNodeSymbol(entry, defs).symbol === issue.symbolId);
     if (node) return { kind: 'node', id: node.id, field: 'symbol' };
     for (const entry of project.nodes) {
       const port = (entry.ports ?? []).find((candidate) => candidate.symbol === issue.symbolId);

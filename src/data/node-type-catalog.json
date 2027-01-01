@@ -7,63 +7,111 @@
       "label": "Hauptverteilung",
       "role": "distribution",
       "id_prefix": "HVP",
-      "en81346_class": "A"
+      "en81346_class": "A",
+      "default_symbol": "elt.hvp"
     },
     {
       "id": "UV",
       "label": "Unterverteilung",
       "role": "distribution",
       "id_prefix": "UV",
-      "en81346_class": "A"
+      "en81346_class": "A",
+      "default_symbol": "elt.uv",
+      "attribute_defs": [
+        {
+          "key": "voltage_v",
+          "label": "Netzspannung",
+          "type": "number",
+          "unit": "V"
+        },
+        {
+          "key": "ip_rating",
+          "label": "Schutzart",
+          "type": "text"
+        }
+      ]
     },
     {
       "id": "METER",
       "label": "Zähler / Messgerät",
       "role": "field",
       "id_prefix": "Z",
-      "en81346_class": "P"
+      "en81346_class": "P",
+      "default_symbol": "elt.meter",
+      "attribute_defs": [
+        {
+          "key": "meter_type",
+          "label": "Zählerart",
+          "type": "choice",
+          "choices": [
+            "Drehstrom",
+            "Wechselstrom",
+            "Gleichstrom"
+          ]
+        }
+      ]
     },
     {
       "id": "SMGW",
       "label": "Smart-Meter-Gateway",
       "role": "distribution",
       "id_prefix": "SMGW",
-      "en81346_class": "A"
+      "en81346_class": "A",
+      "default_symbol": "ga.smgw"
     },
     {
       "id": "AD",
       "label": "Abzweigdose / Baugruppe",
       "role": "distribution",
       "id_prefix": "AD",
-      "en81346_class": "A"
+      "en81346_class": "A",
+      "default_symbol": "elt.ad",
+      "attribute_defs": [
+        {
+          "key": "enclosure",
+          "label": "Gehäuse / Schutzart",
+          "type": "text"
+        }
+      ]
     },
     {
       "id": "SOCKET",
       "label": "Steckdose",
       "role": "field",
       "id_prefix": "S",
-      "en81346_class": "X"
+      "en81346_class": "X",
+      "default_symbol": "elt.socket",
+      "attribute_defs": [
+        {
+          "key": "gangs",
+          "label": "Anzahl Steckplätze",
+          "type": "number"
+        }
+      ]
     },
     {
       "id": "SWITCH",
       "label": "Schalter",
       "role": "field",
       "id_prefix": "SW",
-      "en81346_class": "Q"
+      "en81346_class": "Q",
+      "default_symbol": "elt.switch"
     },
     {
       "id": "LIGHT",
       "label": "Leuchte",
       "role": "field",
       "id_prefix": "L",
-      "en81346_class": "E"
+      "en81346_class": "E",
+      "default_symbol": "elt.light"
     },
     {
       "id": "SENSOR",
       "label": "Sensor / Melder",
       "role": "field",
       "id_prefix": "SENS",
-      "en81346_class": "B"
+      "en81346_class": "B",
+      "default_symbol": "ga.sensor"
     },
     {
       "id": "CONTROLLER",
@@ -84,7 +132,8 @@
       "label": "Brandmeldezentrale",
       "role": "distribution",
       "id_prefix": "BMZ",
-      "en81346_class": "A"
+      "en81346_class": "A",
+      "default_symbol": "gma.bmz"
     },
     {
       "id": "VERTEILER",

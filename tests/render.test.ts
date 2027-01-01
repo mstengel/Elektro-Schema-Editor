@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import projectJson from '../src/data/examples/project.json';
+import { resolveProjectDefinitions } from '../src/domain/definitions';
 import type { Project, ProjectNode } from '../src/domain/types';
 import { validateSymbolManifest, type SymbolManifest } from '../src/domain/symbols';
 import { escapeAttribute, escapeHtml, formatCoord, formatDecimal } from '../src/render/escape';
@@ -234,6 +235,7 @@ describe('SVG-Diagrammrenderer: Technikansicht', () => {
   function render(layoutArg: DiagramLayout = elt, patch: Partial<DiagramRenderOptions> = {}): string {
     return renderDiagramViewport({
       layout: layoutArg,
+      definitions: resolveProjectDefinitions(project),
       resolved: null,
       manifestIndex,
       store,
@@ -636,6 +638,7 @@ describe('SVG-Diagrammrenderer: Flächenansicht (aspect2d)', () => {
   function render(layoutArg: DiagramLayout, patch: Partial<DiagramRenderOptions> = {}): string {
     return renderDiagramViewport({
       layout: layoutArg,
+      definitions: resolveProjectDefinitions(project),
       resolved: null,
       manifestIndex,
       store,
@@ -841,6 +844,7 @@ describe('SVG-Diagrammrenderer: Ortsansicht', () => {
   function render(layoutArg: DiagramLayout, patch: Partial<DiagramRenderOptions> = {}): string {
     return renderDiagramViewport({
       layout: layoutArg,
+      definitions: resolveProjectDefinitions(project),
       resolved: null,
       manifestIndex,
       store,

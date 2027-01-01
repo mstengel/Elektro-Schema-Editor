@@ -1,5 +1,5 @@
 import { resolveNodeBmk } from '../domain/bmk';
-import type { ResolvedProjectDefinitions } from '../domain/definitions';
+import { baseNodeSymbol, type ResolvedProjectDefinitions } from '../domain/definitions';
 import { getExpectedPortClass } from '../domain/en81346';
 import type { SymbolEntry } from '../domain/symbols';
 import type { Edge, Port, ProjectNode } from '../domain/types';
@@ -79,7 +79,11 @@ function nodeDisplay(node: ProjectNode, context: RenderContext): SymbolDisplay {
   const key = symbolOverrideKey('node', node.id);
   const display = resolveSymbolDisplay(
     {
-      symbolId: effectiveSymbolId(key, node.symbol, options.overrides),
+      symbolId: effectiveSymbolId(
+        key,
+        options.definitions ? (baseNodeSymbol(node, options.definitions) ?? undefined) : (node.symbol ?? undefined),
+        options.overrides,
+      ),
       expectedClass: options.resolved?.[node.id]?.expectedClass ?? null,
       fallbackLabel: node.type,
     },

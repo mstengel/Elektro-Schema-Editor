@@ -1,8 +1,9 @@
 import { stringify as stringifyYaml } from 'yaml';
-import { expectedNodeClass, resolveProjectDefinitions } from './domain/definitions';
+import { expectedNodeClass, resolveNodeSymbol, resolveProjectDefinitions } from './domain/definitions';
 import { getExpectedPortClass } from './domain/en81346';
-import { createEmptyProject } from './domain/model-commands';
+import { createEmptyProject, mergeSchemaDefinitions } from './domain/model-commands';
 import type { SourceFormat } from './domain/parse';
+import { parseSchemaTemplate, serializeSchemaTemplate, type SchemaTemplateAnalysis } from './domain/schema-template';
 import { serializeManifest } from './domain/reports';
 import type {
   SymbolFormat,
@@ -353,15 +354,66 @@ export class ProjectStore {
     return analysis;
   }
 
-  /** Legt ein leeres Projekt an (ein Undo-Schritt; Quelltext wird synchronisiert). */
-  newProject(meta: Partial<ProjectMeta> = {}): ProjectAnalysis {
+  /**
+   * Legt ein leeres Projekt an (ein Undo-Schritt; Quelltext wird synchronisiert).
+   * Mit `withSchema` werden die wirksamen Gewerke und Knotentypen übernommen,
+   * Orte/Geräte/Kabel bleiben leer.
+   */
+  newProject(meta: Partial<ProjectMeta> = {}, options: { withSchema?: boolean } = {}): ProjectAnalysis {
     const next: ProjectMeta = {
       project: meta.project ?? 'Neues Projekt',
       version: meta.version ?? '0.1',
       updated_at: meta.updated_at ?? todayIsoDate(),
       ...(meta.description !== undefined ? { description: meta.description } : {}),
     };
-    return this.applyModelChange('Neues Projekt anlegen', () => createEmptyProject(next));
+    const schema = options.withSchema
+      ? (() => {
+          const defs = resolveProjectDefinitions(this.currentModel);
+          return { systems: defs.systems, node_types: defs.nodeTypes };
+        })()
+      : undefined;
+    return this.applyModelChange(
+      options.withSchema ? 'Neues Projekt mit Schema anlegen' : 'Neues Projekt anlegen',
+      () => createEmptyProject(next, schema),
+    );
+  }
+
+  /** Legt ein leeres Projekt an und übernimmt die wirksamen Gewerke/Knotentypen. */
+  newProjectWithSchema(meta: Partial<ProjectMeta> = {}): ProjectAnalysis {
+    return this.newProject(meta, { withSchema: true });
+  }
+
+  /** Serielle Schema-Vorlage (nur Gewerke und Knotentypen) des Arbeitsmodells. */
+  exportSchema(): string {
+    return serializeSchemaTemplate(this.currentModel);
+  }
+
+  /**
+   * Importiert eine Schema-Vorlage additiv als einen Undo-Schritt. Konflikte
+   * oder ungültige Dateien lassen das Arbeitsmodell unverändert.
+   */
+  importSchema(text: string, undoLabel = 'Schema importieren'): SchemaTemplateAnalysis {
+    const parsed = parseSchemaTemplate(text);
+    if (!parsed.valid || !parsed.template) return parsed;
+    const template = parsed.template;
+    try {
+      this.applyModelChange(undoLabel, (current) =>
+        mergeSchemaDefinitions(current, template.systems, template.node_types),
+      );
+      return parsed;
+    } catch (error) {
+      return {
+        valid: false,
+        template: null,
+        issues: [
+          {
+            severity: 'error',
+            code: 'E_SCHEMA_IMPORT',
+            message: error instanceof Error ? error.message : String(error),
+          },
+        ],
+      };
+    }
   }
 
   /**
@@ -532,7 +584,7 @@ export class ProjectStore {
     let usageClass: string | undefined;
     if (project && defs) {
       for (const node of project.nodes) {
-        if (node.symbol !== symbolId) {
+        if (resolveNodeSymbol(node, defs).symbol !== symbolId) {
           for (const port of node.ports ?? []) {
             if (port.symbol === symbolId) {
               usageSystem = node.system;

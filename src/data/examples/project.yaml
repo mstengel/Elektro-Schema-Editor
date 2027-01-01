@@ -25,46 +25,79 @@ node_types:
     role: distribution
     id_prefix: HVP
     en81346_class: A
+    default_symbol: elt.hvp
   - id: UV
     label: Unterverteilung
     role: distribution
     id_prefix: UV
     en81346_class: A
+    default_symbol: elt.uv
+    attribute_defs:
+      - key: voltage_v
+        label: Netzspannung
+        type: number
+        unit: V
+      - key: ip_rating
+        label: Schutzart
+        type: text
   - id: METER
     label: Zähler / Messgerät
     role: field
     id_prefix: Z
     en81346_class: P
+    default_symbol: elt.meter
+    attribute_defs:
+      - key: meter_type
+        label: Zählerart
+        type: choice
+        choices:
+          - Drehstrom
+          - Wechselstrom
+          - Gleichstrom
   - id: SMGW
     label: Smart-Meter-Gateway
     role: distribution
     id_prefix: SMGW
     en81346_class: A
+    default_symbol: ga.smgw
   - id: AD
     label: Abzweigdose / Baugruppe
     role: distribution
     id_prefix: AD
     en81346_class: A
+    default_symbol: elt.ad
+    attribute_defs:
+      - key: enclosure
+        label: Gehäuse / Schutzart
+        type: text
   - id: SOCKET
     label: Steckdose
     role: field
     id_prefix: S
     en81346_class: X
+    default_symbol: elt.socket
+    attribute_defs:
+      - key: gangs
+        label: Anzahl Steckplätze
+        type: number
   - id: SWITCH
     label: Schalter
     role: field
     id_prefix: SW
     en81346_class: Q
+    default_symbol: elt.switch
   - id: LIGHT
     label: Leuchte
     role: field
     id_prefix: L
     en81346_class: E
+    default_symbol: elt.light
   - id: SENSOR
     label: Sensor / Melder
     role: field
     id_prefix: SENS
     en81346_class: B
+    default_symbol: ga.sensor
   - id: CONTROLLER
     label: Controller / Steuerung
     role: distribution
@@ -80,7 +113,7 @@ node_types:
     role: distribution
     id_prefix: BMZ
     en81346_class: A
-
+    default_symbol: gma.bmz
 spaces:
   - id: BLDG-01
     kind: building
@@ -267,7 +300,6 @@ nodes:
       function: ELT
       location: EG.01
       product: HVP01
-    symbol: elt.hvp
     ports:
       - id: F1
         direction: out
@@ -346,7 +378,6 @@ nodes:
           function: ELT
           location: EG.01
           product: P1
-        symbol: elt.meter
         attrs:
           meter_type: Drehstrom
       - id: UV-EG-01
@@ -359,7 +390,6 @@ nodes:
           function: ELT
           location: EG.02
           product: UV01
-        symbol: elt.uv
         power_w: 9000
         attrs:
           voltage_v: 400
@@ -428,7 +458,6 @@ nodes:
             system: ELT
             location_id: EG-01
             name: Abzweigdose EG 01/02
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -437,43 +466,36 @@ nodes:
                 system: ELT
                 location_id: EG-01
                 name: Steckdose Technikraum EG
-                symbol: elt.socket
               - id: SW-EG-01
                 type: SWITCH
                 system: ELT
                 location_id: EG-01
                 name: Lichtschalter Technikraum EG
-                symbol: elt.switch
               - id: L-EG-01
                 type: LIGHT
                 system: ELT
                 location_id: EG-01
                 name: Leuchte Technikraum EG
-                symbol: elt.light
               - id: S-EG-02
                 type: SOCKET
                 system: ELT
                 location_id: EG-02
                 name: Steckdose Flur EG Nord
-                symbol: elt.socket
               - id: SW-EG-02
                 type: SWITCH
                 system: ELT
                 location_id: EG-02
                 name: Lichtschalter Flur EG Nord
-                symbol: elt.switch
               - id: L-EG-02
                 type: LIGHT
                 system: ELT
                 location_id: EG-02
                 name: Leuchte Flur EG Nord
-                symbol: elt.light
           - id: AD-EG-02
             type: AD
             system: ELT
             location_id: EG-03
             name: Abzweigdose EG 03/04
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -482,43 +504,36 @@ nodes:
                 system: ELT
                 location_id: EG-03
                 name: Steckdose Büro EG 01
-                symbol: elt.socket
               - id: SW-EG-03
                 type: SWITCH
                 system: ELT
                 location_id: EG-03
                 name: Lichtschalter Büro EG 01
-                symbol: elt.switch
               - id: L-EG-03
                 type: LIGHT
                 system: ELT
                 location_id: EG-03
                 name: Leuchte Büro EG 01
-                symbol: elt.light
               - id: S-EG-04
                 type: SOCKET
                 system: ELT
                 location_id: EG-04
                 name: Steckdose Flur EG Süd
-                symbol: elt.socket
               - id: SW-EG-04
                 type: SWITCH
                 system: ELT
                 location_id: EG-04
                 name: Lichtschalter Flur EG Süd
-                symbol: elt.switch
               - id: L-EG-04
                 type: LIGHT
                 system: ELT
                 location_id: EG-04
                 name: Leuchte Flur EG Süd
-                symbol: elt.light
           - id: AD-EG-03
             type: AD
             system: ELT
             location_id: EG-05
             name: Abzweigdose EG 05/06
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -527,43 +542,36 @@ nodes:
                 system: ELT
                 location_id: EG-05
                 name: Steckdose Teeküche EG
-                symbol: elt.socket
               - id: SW-EG-05
                 type: SWITCH
                 system: ELT
                 location_id: EG-05
                 name: Lichtschalter Teeküche EG
-                symbol: elt.switch
               - id: L-EG-05
                 type: LIGHT
                 system: ELT
                 location_id: EG-05
                 name: Leuchte Teeküche EG
-                symbol: elt.light
               - id: S-EG-06
                 type: SOCKET
                 system: ELT
                 location_id: EG-06
                 name: Steckdose Empfang
-                symbol: elt.socket
               - id: SW-EG-06
                 type: SWITCH
                 system: ELT
                 location_id: EG-06
                 name: Lichtschalter Empfang
-                symbol: elt.switch
               - id: L-EG-06
                 type: LIGHT
                 system: ELT
                 location_id: EG-06
                 name: Leuchte Empfang
-                symbol: elt.light
           - id: AD-EG-04
             type: AD
             system: ELT
             location_id: EG-07
             name: Abzweigdose EG 07/08
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -572,43 +580,36 @@ nodes:
                 system: ELT
                 location_id: EG-07
                 name: Steckdose Kopierraum EG
-                symbol: elt.socket
               - id: SW-EG-07
                 type: SWITCH
                 system: ELT
                 location_id: EG-07
                 name: Lichtschalter Kopierraum EG
-                symbol: elt.switch
               - id: L-EG-07
                 type: LIGHT
                 system: ELT
                 location_id: EG-07
                 name: Leuchte Kopierraum EG
-                symbol: elt.light
               - id: S-EG-08
                 type: SOCKET
                 system: ELT
                 location_id: EG-08
                 name: Steckdose Besprechung EG A
-                symbol: elt.socket
               - id: SW-EG-08
                 type: SWITCH
                 system: ELT
                 location_id: EG-08
                 name: Lichtschalter Besprechung EG A
-                symbol: elt.switch
               - id: L-EG-08
                 type: LIGHT
                 system: ELT
                 location_id: EG-08
                 name: Leuchte Besprechung EG A
-                symbol: elt.light
           - id: AD-EG-05
             type: AD
             system: ELT
             location_id: EG-09
             name: Abzweigdose EG 09/10
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -617,37 +618,31 @@ nodes:
                 system: ELT
                 location_id: EG-09
                 name: Steckdose Besprechung EG B
-                symbol: elt.socket
               - id: SW-EG-09
                 type: SWITCH
                 system: ELT
                 location_id: EG-09
                 name: Lichtschalter Besprechung EG B
-                symbol: elt.switch
               - id: L-EG-09
                 type: LIGHT
                 system: ELT
                 location_id: EG-09
                 name: Leuchte Besprechung EG B
-                symbol: elt.light
               - id: S-EG-10
                 type: SOCKET
                 system: ELT
                 location_id: EG-10
                 name: Steckdose Büro EG 02
-                symbol: elt.socket
               - id: SW-EG-10
                 type: SWITCH
                 system: ELT
                 location_id: EG-10
                 name: Lichtschalter Büro EG 02
-                symbol: elt.switch
               - id: L-EG-10
                 type: LIGHT
                 system: ELT
                 location_id: EG-10
                 name: Leuchte Büro EG 02
-                symbol: elt.light
       - id: UV-EG-02
         type: UV
         system: ELT
@@ -658,7 +653,6 @@ nodes:
           function: ELT
           location: EG.04
           product: UV02
-        symbol: elt.uv
         power_w: 9000
         attrs:
           voltage_v: 400
@@ -727,7 +721,6 @@ nodes:
             system: ELT
             location_id: EG-11
             name: Abzweigdose EG 11/12
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -736,43 +729,36 @@ nodes:
                 system: ELT
                 location_id: EG-11
                 name: Steckdose Büro EG 03
-                symbol: elt.socket
               - id: SW-EG-11
                 type: SWITCH
                 system: ELT
                 location_id: EG-11
                 name: Lichtschalter Büro EG 03
-                symbol: elt.switch
               - id: L-EG-11
                 type: LIGHT
                 system: ELT
                 location_id: EG-11
                 name: Leuchte Büro EG 03
-                symbol: elt.light
               - id: S-EG-12
                 type: SOCKET
                 system: ELT
                 location_id: EG-12
                 name: Steckdose Büro EG 04
-                symbol: elt.socket
               - id: SW-EG-12
                 type: SWITCH
                 system: ELT
                 location_id: EG-12
                 name: Lichtschalter Büro EG 04
-                symbol: elt.switch
               - id: L-EG-12
                 type: LIGHT
                 system: ELT
                 location_id: EG-12
                 name: Leuchte Büro EG 04
-                symbol: elt.light
           - id: AD-EG-07
             type: AD
             system: ELT
             location_id: EG-13
             name: Abzweigdose EG 13/14
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -781,43 +767,36 @@ nodes:
                 system: ELT
                 location_id: EG-13
                 name: Steckdose Büro EG 05
-                symbol: elt.socket
               - id: SW-EG-13
                 type: SWITCH
                 system: ELT
                 location_id: EG-13
                 name: Lichtschalter Büro EG 05
-                symbol: elt.switch
               - id: L-EG-13
                 type: LIGHT
                 system: ELT
                 location_id: EG-13
                 name: Leuchte Büro EG 05
-                symbol: elt.light
               - id: S-EG-14
                 type: SOCKET
                 system: ELT
                 location_id: EG-14
                 name: Steckdose Büro EG 06
-                symbol: elt.socket
               - id: SW-EG-14
                 type: SWITCH
                 system: ELT
                 location_id: EG-14
                 name: Lichtschalter Büro EG 06
-                symbol: elt.switch
               - id: L-EG-14
                 type: LIGHT
                 system: ELT
                 location_id: EG-14
                 name: Leuchte Büro EG 06
-                symbol: elt.light
           - id: AD-EG-08
             type: AD
             system: ELT
             location_id: EG-15
             name: Abzweigdose EG 15/16
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -826,43 +805,36 @@ nodes:
                 system: ELT
                 location_id: EG-15
                 name: Steckdose Büro EG 07
-                symbol: elt.socket
               - id: SW-EG-15
                 type: SWITCH
                 system: ELT
                 location_id: EG-15
                 name: Lichtschalter Büro EG 07
-                symbol: elt.switch
               - id: L-EG-15
                 type: LIGHT
                 system: ELT
                 location_id: EG-15
                 name: Leuchte Büro EG 07
-                symbol: elt.light
               - id: S-EG-16
                 type: SOCKET
                 system: ELT
                 location_id: EG-16
                 name: Steckdose Büro EG 08
-                symbol: elt.socket
               - id: SW-EG-16
                 type: SWITCH
                 system: ELT
                 location_id: EG-16
                 name: Lichtschalter Büro EG 08
-                symbol: elt.switch
               - id: L-EG-16
                 type: LIGHT
                 system: ELT
                 location_id: EG-16
                 name: Leuchte Büro EG 08
-                symbol: elt.light
           - id: AD-EG-09
             type: AD
             system: ELT
             location_id: EG-17
             name: Abzweigdose EG 17/18
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -871,43 +843,36 @@ nodes:
                 system: ELT
                 location_id: EG-17
                 name: Steckdose Büro EG 09
-                symbol: elt.socket
               - id: SW-EG-17
                 type: SWITCH
                 system: ELT
                 location_id: EG-17
                 name: Lichtschalter Büro EG 09
-                symbol: elt.switch
               - id: L-EG-17
                 type: LIGHT
                 system: ELT
                 location_id: EG-17
                 name: Leuchte Büro EG 09
-                symbol: elt.light
               - id: S-EG-18
                 type: SOCKET
                 system: ELT
                 location_id: EG-18
                 name: Steckdose Büro EG 10
-                symbol: elt.socket
               - id: SW-EG-18
                 type: SWITCH
                 system: ELT
                 location_id: EG-18
                 name: Lichtschalter Büro EG 10
-                symbol: elt.switch
               - id: L-EG-18
                 type: LIGHT
                 system: ELT
                 location_id: EG-18
                 name: Leuchte Büro EG 10
-                symbol: elt.light
           - id: AD-EG-10
             type: AD
             system: ELT
             location_id: EG-19
             name: Abzweigdose EG 19/20
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -916,37 +881,31 @@ nodes:
                 system: ELT
                 location_id: EG-19
                 name: Steckdose Büro EG 11
-                symbol: elt.socket
               - id: SW-EG-19
                 type: SWITCH
                 system: ELT
                 location_id: EG-19
                 name: Lichtschalter Büro EG 11
-                symbol: elt.switch
               - id: L-EG-19
                 type: LIGHT
                 system: ELT
                 location_id: EG-19
                 name: Leuchte Büro EG 11
-                symbol: elt.light
               - id: S-EG-20
                 type: SOCKET
                 system: ELT
                 location_id: EG-20
                 name: Steckdose Büro EG 12
-                symbol: elt.socket
               - id: SW-EG-20
                 type: SWITCH
                 system: ELT
                 location_id: EG-20
                 name: Lichtschalter Büro EG 12
-                symbol: elt.switch
               - id: L-EG-20
                 type: LIGHT
                 system: ELT
                 location_id: EG-20
                 name: Leuchte Büro EG 12
-                symbol: elt.light
       - id: UV-OG-01
         type: UV
         system: ELT
@@ -957,7 +916,6 @@ nodes:
           function: ELT
           location: OG.02
           product: UV03
-        symbol: elt.uv
         power_w: 9000
         attrs:
           voltage_v: 400
@@ -1026,7 +984,6 @@ nodes:
             system: ELT
             location_id: OG-01
             name: Abzweigdose OG 01/02
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -1035,43 +992,36 @@ nodes:
                 system: ELT
                 location_id: OG-01
                 name: Steckdose Technikraum OG
-                symbol: elt.socket
               - id: SW-OG-01
                 type: SWITCH
                 system: ELT
                 location_id: OG-01
                 name: Lichtschalter Technikraum OG
-                symbol: elt.switch
               - id: L-OG-01
                 type: LIGHT
                 system: ELT
                 location_id: OG-01
                 name: Leuchte Technikraum OG
-                symbol: elt.light
               - id: S-OG-02
                 type: SOCKET
                 system: ELT
                 location_id: OG-02
                 name: Steckdose Flur OG Nord
-                symbol: elt.socket
               - id: SW-OG-02
                 type: SWITCH
                 system: ELT
                 location_id: OG-02
                 name: Lichtschalter Flur OG Nord
-                symbol: elt.switch
               - id: L-OG-02
                 type: LIGHT
                 system: ELT
                 location_id: OG-02
                 name: Leuchte Flur OG Nord
-                symbol: elt.light
           - id: AD-OG-03
             type: AD
             system: ELT
             location_id: OG-05
             name: Abzweigdose OG 05/06
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -1080,43 +1030,36 @@ nodes:
                 system: ELT
                 location_id: OG-05
                 name: Steckdose Flur OG Süd
-                symbol: elt.socket
               - id: SW-OG-05
                 type: SWITCH
                 system: ELT
                 location_id: OG-05
                 name: Lichtschalter Flur OG Süd
-                symbol: elt.switch
               - id: L-OG-05
                 type: LIGHT
                 system: ELT
                 location_id: OG-05
                 name: Leuchte Flur OG Süd
-                symbol: elt.light
               - id: S-OG-06
                 type: SOCKET
                 system: ELT
                 location_id: OG-06
                 name: Steckdose Teeküche OG
-                symbol: elt.socket
               - id: SW-OG-06
                 type: SWITCH
                 system: ELT
                 location_id: OG-06
                 name: Lichtschalter Teeküche OG
-                symbol: elt.switch
               - id: L-OG-06
                 type: LIGHT
                 system: ELT
                 location_id: OG-06
                 name: Leuchte Teeküche OG
-                symbol: elt.light
           - id: AD-OG-04
             type: AD
             system: ELT
             location_id: OG-07
             name: Abzweigdose OG 07/08
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -1125,43 +1068,36 @@ nodes:
                 system: ELT
                 location_id: OG-07
                 name: Steckdose Besprechung OG 2
-                symbol: elt.socket
               - id: SW-OG-07
                 type: SWITCH
                 system: ELT
                 location_id: OG-07
                 name: Lichtschalter Besprechung OG 2
-                symbol: elt.switch
               - id: L-OG-07
                 type: LIGHT
                 system: ELT
                 location_id: OG-07
                 name: Leuchte Besprechung OG 2
-                symbol: elt.light
               - id: S-OG-08
                 type: SOCKET
                 system: ELT
                 location_id: OG-08
                 name: Steckdose Besprechung OG 3
-                symbol: elt.socket
               - id: SW-OG-08
                 type: SWITCH
                 system: ELT
                 location_id: OG-08
                 name: Lichtschalter Besprechung OG 3
-                symbol: elt.switch
               - id: L-OG-08
                 type: LIGHT
                 system: ELT
                 location_id: OG-08
                 name: Leuchte Besprechung OG 3
-                symbol: elt.light
           - id: AD-OG-05
             type: AD
             system: ELT
             location_id: OG-09
             name: Abzweigdose OG 09/10
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -1170,43 +1106,36 @@ nodes:
                 system: ELT
                 location_id: OG-09
                 name: Steckdose Büro OG 02
-                symbol: elt.socket
               - id: SW-OG-09
                 type: SWITCH
                 system: ELT
                 location_id: OG-09
                 name: Lichtschalter Büro OG 02
-                symbol: elt.switch
               - id: L-OG-09
                 type: LIGHT
                 system: ELT
                 location_id: OG-09
                 name: Leuchte Büro OG 02
-                symbol: elt.light
               - id: S-OG-10
                 type: SOCKET
                 system: ELT
                 location_id: OG-10
                 name: Steckdose Büro OG 03
-                symbol: elt.socket
               - id: SW-OG-10
                 type: SWITCH
                 system: ELT
                 location_id: OG-10
                 name: Lichtschalter Büro OG 03
-                symbol: elt.switch
               - id: L-OG-10
                 type: LIGHT
                 system: ELT
                 location_id: OG-10
                 name: Leuchte Büro OG 03
-                symbol: elt.light
           - id: AD-OG-01
             type: AD
             system: ELT
             location_id: OG-02
             name: Abzweigdose Feldverteilung OG
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -1215,7 +1144,6 @@ nodes:
                 system: ELT
                 location_id: OG-03
                 name: 3er-Steckdose Büro OG 1
-                symbol: elt.socket
                 attrs:
                   gangs: 3
               - id: S-OG-03-2
@@ -1223,7 +1151,6 @@ nodes:
                 system: ELT
                 location_id: OG-03
                 name: 3er-Steckdose Büro OG 2
-                symbol: elt.socket
                 attrs:
                   gangs: 3
               - id: S-OG-04-1
@@ -1231,7 +1158,6 @@ nodes:
                 system: ELT
                 location_id: OG-04
                 name: 3er-Steckdose Besprechung OG 1
-                symbol: elt.socket
                 attrs:
                   gangs: 3
               - id: S-OG-04-2
@@ -1239,7 +1165,6 @@ nodes:
                 system: ELT
                 location_id: OG-04
                 name: 3er-Steckdose Besprechung OG 2
-                symbol: elt.socket
                 attrs:
                   gangs: 3
               - id: SW-OG-03
@@ -1247,25 +1172,21 @@ nodes:
                 system: ELT
                 location_id: OG-03
                 name: Lichtschalter Büro OG
-                symbol: elt.switch
               - id: L-OG-03
                 type: LIGHT
                 system: ELT
                 location_id: OG-03
                 name: Leuchte Büro OG
-                symbol: elt.light
               - id: SW-OG-04
                 type: SWITCH
                 system: ELT
                 location_id: OG-04
                 name: Lichtschalter Besprechung OG
-                symbol: elt.switch
               - id: L-OG-04
                 type: LIGHT
                 system: ELT
                 location_id: OG-04
                 name: Leuchte Besprechung OG
-                symbol: elt.light
       - id: UV-OG-02
         type: UV
         system: ELT
@@ -1276,7 +1197,6 @@ nodes:
           function: ELT
           location: OG.05
           product: UV04
-        symbol: elt.uv
         power_w: 9000
         attrs:
           voltage_v: 400
@@ -1345,7 +1265,6 @@ nodes:
             system: ELT
             location_id: OG-11
             name: Abzweigdose OG 11/12
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -1354,43 +1273,36 @@ nodes:
                 system: ELT
                 location_id: OG-11
                 name: Steckdose Büro OG 04
-                symbol: elt.socket
               - id: SW-OG-11
                 type: SWITCH
                 system: ELT
                 location_id: OG-11
                 name: Lichtschalter Büro OG 04
-                symbol: elt.switch
               - id: L-OG-11
                 type: LIGHT
                 system: ELT
                 location_id: OG-11
                 name: Leuchte Büro OG 04
-                symbol: elt.light
               - id: S-OG-12
                 type: SOCKET
                 system: ELT
                 location_id: OG-12
                 name: Steckdose Büro OG 05
-                symbol: elt.socket
               - id: SW-OG-12
                 type: SWITCH
                 system: ELT
                 location_id: OG-12
                 name: Lichtschalter Büro OG 05
-                symbol: elt.switch
               - id: L-OG-12
                 type: LIGHT
                 system: ELT
                 location_id: OG-12
                 name: Leuchte Büro OG 05
-                symbol: elt.light
           - id: AD-OG-07
             type: AD
             system: ELT
             location_id: OG-13
             name: Abzweigdose OG 13/14
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -1399,43 +1311,36 @@ nodes:
                 system: ELT
                 location_id: OG-13
                 name: Steckdose Büro OG 06
-                symbol: elt.socket
               - id: SW-OG-13
                 type: SWITCH
                 system: ELT
                 location_id: OG-13
                 name: Lichtschalter Büro OG 06
-                symbol: elt.switch
               - id: L-OG-13
                 type: LIGHT
                 system: ELT
                 location_id: OG-13
                 name: Leuchte Büro OG 06
-                symbol: elt.light
               - id: S-OG-14
                 type: SOCKET
                 system: ELT
                 location_id: OG-14
                 name: Steckdose Büro OG 07
-                symbol: elt.socket
               - id: SW-OG-14
                 type: SWITCH
                 system: ELT
                 location_id: OG-14
                 name: Lichtschalter Büro OG 07
-                symbol: elt.switch
               - id: L-OG-14
                 type: LIGHT
                 system: ELT
                 location_id: OG-14
                 name: Leuchte Büro OG 07
-                symbol: elt.light
           - id: AD-OG-08
             type: AD
             system: ELT
             location_id: OG-15
             name: Abzweigdose OG 15/16
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -1444,43 +1349,36 @@ nodes:
                 system: ELT
                 location_id: OG-15
                 name: Steckdose Büro OG 08
-                symbol: elt.socket
               - id: SW-OG-15
                 type: SWITCH
                 system: ELT
                 location_id: OG-15
                 name: Lichtschalter Büro OG 08
-                symbol: elt.switch
               - id: L-OG-15
                 type: LIGHT
                 system: ELT
                 location_id: OG-15
                 name: Leuchte Büro OG 08
-                symbol: elt.light
               - id: S-OG-16
                 type: SOCKET
                 system: ELT
                 location_id: OG-16
                 name: Steckdose Büro OG 09
-                symbol: elt.socket
               - id: SW-OG-16
                 type: SWITCH
                 system: ELT
                 location_id: OG-16
                 name: Lichtschalter Büro OG 09
-                symbol: elt.switch
               - id: L-OG-16
                 type: LIGHT
                 system: ELT
                 location_id: OG-16
                 name: Leuchte Büro OG 09
-                symbol: elt.light
           - id: AD-OG-09
             type: AD
             system: ELT
             location_id: OG-17
             name: Abzweigdose OG 17/18
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -1489,43 +1387,36 @@ nodes:
                 system: ELT
                 location_id: OG-17
                 name: Steckdose Büro OG 10
-                symbol: elt.socket
               - id: SW-OG-17
                 type: SWITCH
                 system: ELT
                 location_id: OG-17
                 name: Lichtschalter Büro OG 10
-                symbol: elt.switch
               - id: L-OG-17
                 type: LIGHT
                 system: ELT
                 location_id: OG-17
                 name: Leuchte Büro OG 10
-                symbol: elt.light
               - id: S-OG-18
                 type: SOCKET
                 system: ELT
                 location_id: OG-18
                 name: Steckdose Büro OG 11
-                symbol: elt.socket
               - id: SW-OG-18
                 type: SWITCH
                 system: ELT
                 location_id: OG-18
                 name: Lichtschalter Büro OG 11
-                symbol: elt.switch
               - id: L-OG-18
                 type: LIGHT
                 system: ELT
                 location_id: OG-18
                 name: Leuchte Büro OG 11
-                symbol: elt.light
           - id: AD-OG-10
             type: AD
             system: ELT
             location_id: OG-19
             name: Abzweigdose OG 19/20
-            symbol: elt.ad
             attrs:
               enclosure: IP54
             children:
@@ -1534,37 +1425,31 @@ nodes:
                 system: ELT
                 location_id: OG-19
                 name: Steckdose Büro OG 12
-                symbol: elt.socket
               - id: SW-OG-19
                 type: SWITCH
                 system: ELT
                 location_id: OG-19
                 name: Lichtschalter Büro OG 12
-                symbol: elt.switch
               - id: L-OG-19
                 type: LIGHT
                 system: ELT
                 location_id: OG-19
                 name: Leuchte Büro OG 12
-                symbol: elt.light
               - id: S-OG-20
                 type: SOCKET
                 system: ELT
                 location_id: OG-20
                 name: Steckdose Büro OG 13
-                symbol: elt.socket
               - id: SW-OG-20
                 type: SWITCH
                 system: ELT
                 location_id: OG-20
                 name: Lichtschalter Büro OG 13
-                symbol: elt.switch
               - id: L-OG-20
                 type: LIGHT
                 system: ELT
                 location_id: OG-20
                 name: Leuchte Büro OG 13
-                symbol: elt.light
   - id: BMZ-01
     type: BMZ
     system: GMA
@@ -1575,7 +1460,6 @@ nodes:
       function: GMA
       location: EG.01
       product: Z01
-    symbol: gma.bmz
     children:
       - id: DET-EG-01
         type: DETECTOR
@@ -1839,7 +1723,6 @@ nodes:
           function: GA
           location: EG.01
           product: GW1
-        symbol: ga.smgw
       - id: CTRL-EG-01
         type: CONTROLLER
         system: GA
@@ -1852,13 +1735,11 @@ nodes:
             system: GA
             location_id: EG-02
             name: Raumtemperatursensor Flur EG Nord
-            symbol: ga.sensor
           - id: SENSOR-EG-02
             type: SENSOR
             system: GA
             location_id: EG-05
             name: CO2-Sensor Teeküche EG
-            symbol: ga.sensor
       - id: CTRL-EG-02
         type: CONTROLLER
         system: GA
@@ -1871,13 +1752,11 @@ nodes:
             system: GA
             location_id: EG-07
             name: Raumtemperatursensor Kopierraum EG
-            symbol: ga.sensor
           - id: SENSOR-EG-04
             type: SENSOR
             system: GA
             location_id: EG-10
             name: CO2-Sensor Büro EG 02
-            symbol: ga.sensor
       - id: CTRL-EG-03
         type: CONTROLLER
         system: GA
@@ -1890,13 +1769,11 @@ nodes:
             system: GA
             location_id: EG-12
             name: Raumtemperatursensor Büro EG 04
-            symbol: ga.sensor
           - id: SENSOR-EG-06
             type: SENSOR
             system: GA
             location_id: EG-15
             name: CO2-Sensor Büro EG 07
-            symbol: ga.sensor
       - id: CTRL-EG-04
         type: CONTROLLER
         system: GA
@@ -1909,13 +1786,11 @@ nodes:
             system: GA
             location_id: EG-17
             name: Raumtemperatursensor Büro EG 09
-            symbol: ga.sensor
           - id: SENSOR-EG-08
             type: SENSOR
             system: GA
             location_id: EG-20
             name: CO2-Sensor Büro EG 12
-            symbol: ga.sensor
       - id: CTRL-OG-01
         type: CONTROLLER
         system: GA
@@ -1928,13 +1803,11 @@ nodes:
             system: GA
             location_id: OG-02
             name: Raumtemperatursensor Flur OG Nord
-            symbol: ga.sensor
           - id: SENSOR-OG-02
             type: SENSOR
             system: GA
             location_id: OG-05
             name: CO2-Sensor Flur OG Süd
-            symbol: ga.sensor
       - id: CTRL-OG-02
         type: CONTROLLER
         system: GA
@@ -1947,13 +1820,11 @@ nodes:
             system: GA
             location_id: OG-07
             name: Raumtemperatursensor Besprechung OG 2
-            symbol: ga.sensor
           - id: SENSOR-OG-04
             type: SENSOR
             system: GA
             location_id: OG-10
             name: CO2-Sensor Büro OG 03
-            symbol: ga.sensor
       - id: CTRL-OG-03
         type: CONTROLLER
         system: GA
@@ -1966,13 +1837,11 @@ nodes:
             system: GA
             location_id: OG-12
             name: Raumtemperatursensor Büro OG 05
-            symbol: ga.sensor
           - id: SENSOR-OG-06
             type: SENSOR
             system: GA
             location_id: OG-15
             name: CO2-Sensor Büro OG 08
-            symbol: ga.sensor
       - id: CTRL-OG-04
         type: CONTROLLER
         system: GA
@@ -1985,13 +1854,11 @@ nodes:
             system: GA
             location_id: OG-17
             name: Raumtemperatursensor Büro OG 10
-            symbol: ga.sensor
           - id: SENSOR-OG-08
             type: SENSOR
             system: GA
             location_id: OG-20
             name: CO2-Sensor Büro OG 13
-            symbol: ga.sensor
 edges:
   - id: K-201
     from: UV-EG-01

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tga-schema-explorer.local/schemas/schema-template.schema.json",
+  "title": "TGA-Schema-Explorer Schema-Vorlage",
+  "type": "object",
+  "required": ["kind", "version", "systems", "node_types"],
+  "additionalProperties": false,
+  "properties": {
+    "kind": { "const": "tga-schema-template" },
+    "version": { "const": 1 },
+    "systems": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/systemDefinition" }
+    },
+    "node_types": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/nodeTypeDefinition" }
+    }
+  },
+  "$defs": {
+    "definitionId": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "systemDefinition": {
+      "type": "object",
+      "required": ["id", "label", "color"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/definitionId" },
+        "label": { "$ref": "#/$defs/nonEmptyString" },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+      }
+    },
+    "nodeTypeDefinition": {
+      "type": "object",
+      "required": ["id", "label", "role"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/definitionId" },
+        "label": { "$ref": "#/$defs/nonEmptyString" },
+        "role": { "enum": ["distribution", "field"] },
+        "id_prefix": { "$ref": "#/$defs/nonEmptyString" },
+        "en81346_class": { "type": "string", "pattern": "^[A-Z]$" },
+        "default_symbol": { "$ref": "#/$defs/nonEmptyString" },
+        "attribute_defs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/attributeDefinition" }
+        }
+      }
+    },
+    "attributeDefinition": {
+      "type": "object",
+      "required": ["key", "label", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "$ref": "#/$defs/definitionId" },
+        "label": { "$ref": "#/$defs/nonEmptyString" },
+        "type": { "enum": ["text", "number", "boolean", "choice"] },
+        "unit": { "$ref": "#/$defs/nonEmptyString" },
+        "choices": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        }
+      },
+      "if": {
+        "properties": { "type": { "const": "choice" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": {
+          "choices": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/nonEmptyString" }
+          }
+        },
+        "required": ["choices"]
+      }
+    }
+  }
+}

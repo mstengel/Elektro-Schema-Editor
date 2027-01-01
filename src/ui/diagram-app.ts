@@ -1,6 +1,6 @@
 import './diagram.css';
 import { formatBmkTag, resolveNodeBmk } from '../domain/bmk';
-import { isDistributionType, resolveProjectDefinitions } from '../domain/definitions';
+import { baseNodeSymbol, isDistributionType, resolveProjectDefinitions } from '../domain/definitions';
 import { getClassLabel, getExpectedPortClass } from '../domain/en81346';
 import { buildSpaceIndex, spaceDisplayName, spacePathLabel } from '../domain/spaces';
 import type { SymbolEntry, SymbolManifest } from '../domain/symbols';
@@ -423,7 +423,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
     const key = symbolOverrideKey('node', node.id);
     return resolveSymbolDisplay(
       {
-        symbolId: effectiveSymbolId(key, node.symbol, state.overrides),
+        symbolId: effectiveSymbolId(key, baseNodeSymbol(node, defs) ?? undefined, state.overrides),
         expectedClass: analysis.resolved?.[node.id]?.expectedClass ?? null,
         fallbackLabel: node.type,
       },
@@ -1028,7 +1028,7 @@ export function mountDiagramApp(root: HTMLElement, context: DiagramAppContext): 
   function symbolSectionHtml(node: ProjectNode, port?: Port): string {
     const isPort = port !== undefined;
     const key = symbolOverrideKey(isPort ? 'port' : 'node', node.id, port?.id);
-    const original = isPort ? port?.symbol : node.symbol;
+    const original = isPort ? port?.symbol : (baseNodeSymbol(node, defs) ?? undefined);
     const effective = effectiveSymbolId(key, original, state.overrides);
     const expectedClass = isPort ? getExpectedPortClass(port.device_type) : (analysis.resolved?.[node.id]?.expectedClass ?? null);
     const fallbackLabel = isPort ? port.device_type : node.type;

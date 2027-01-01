@@ -8,6 +8,18 @@ export type NodeType = string;
 export const NODE_TYPE_ROLES = ['distribution', 'field'] as const;
 export type NodeTypeRole = (typeof NODE_TYPE_ROLES)[number];
 
+export const ATTRIBUTE_TYPES = ['text', 'number', 'boolean', 'choice'] as const;
+export type AttributeType = (typeof ATTRIBUTE_TYPES)[number];
+
+/** Typbezogener Umfang eines Zusatzattributes; Werte stehen am Knoten in `attrs`. */
+export interface NodeAttributeDefinition {
+  key: string;
+  label: string;
+  type: AttributeType;
+  unit?: string;
+  choices?: string[];
+}
+
 export const SPACE_KINDS = ['building', 'floor', 'room'] as const;
 export type SpaceKind = (typeof SPACE_KINDS)[number];
 
@@ -34,6 +46,10 @@ export interface NodeTypeDefinition {
   id_prefix?: string;
   /** Optionale EN-81346-Kennklasse für Qualitätshinweise. */
   en81346_class?: string;
+  /** Optionales Standardsymbol; Knoten ohne eigenen Wert erben es. */
+  default_symbol?: string;
+  /** Optionaler Umfang an Zusatzattributen (Schlüssel, Beschriftung, Typ). */
+  attribute_defs?: NodeAttributeDefinition[];
 }
 
 export interface Bmk {
@@ -76,7 +92,11 @@ export interface ProjectNode {
   tag?: string;
   bmk?: Bmk;
   name?: string;
-  symbol?: string;
+  /**
+   * Symbol-Override: nicht gesetzt = Typ-Standard, `null` = ausdrücklich keins,
+   * Zeichenkette = eigenes Symbol.
+   */
+  symbol?: string | null;
   ports?: Port[];
   power_w?: number;
   attrs?: Record<string, unknown>;

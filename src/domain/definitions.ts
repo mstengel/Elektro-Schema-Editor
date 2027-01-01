@@ -1,10 +1,14 @@
 import catalogData from '../data/node-type-catalog.json';
 import { isKnownEn81346Class } from './en81346';
 import {
+  ATTRIBUTE_TYPES,
   NODE_TYPE_ROLES,
+  type AttributeType,
+  type NodeAttributeDefinition,
   type NodeTypeDefinition,
   type NodeTypeRole,
   type Project,
+  type ProjectNode,
   type SystemDefinition,
 } from './types';
 
@@ -91,12 +95,30 @@ export function isNodeTypeRole(value: string): value is NodeTypeRole {
   return (NODE_TYPE_ROLES as readonly string[]).includes(value);
 }
 
+export function isAttributeType(value: string): value is AttributeType {
+  return (ATTRIBUTE_TYPES as readonly string[]).includes(value);
+}
+
 function cloneSystems(systems: readonly SystemDefinition[]): SystemDefinition[] {
   return systems.map((entry) => ({ ...entry }));
 }
 
+function cloneAttributeDefs(defs: readonly NodeAttributeDefinition[] | undefined): NodeAttributeDefinition[] | undefined {
+  if (defs === undefined) return undefined;
+  return defs.map((entry) => ({
+    ...entry,
+    ...(entry.choices ? { choices: [...entry.choices] } : {}),
+  }));
+}
+
 function cloneNodeTypes(types: readonly NodeTypeDefinition[]): NodeTypeDefinition[] {
-  return types.map((entry) => ({ ...entry }));
+  return types.map((entry) => {
+    const attributes = cloneAttributeDefs(entry.attribute_defs);
+    return {
+      ...entry,
+      ...(attributes !== undefined ? { attribute_defs: attributes } : {}),
+    };
+  });
 }
 
 /**
@@ -177,4 +199,38 @@ export function isDistributionType(
 ): boolean {
   const def = defs.nodeTypeById.get(type);
   return def ? def.role === 'distribution' : false;
+}
+
+export type EffectiveSymbolSource = 'override' | 'default' | 'none';
+
+export interface EffectiveNodeSymbol {
+  symbol: string | null;
+  source: EffectiveSymbolSource;
+}
+
+/**
+ * Löst das wirksame Symbol eines Knotens auf:
+ * - `node.symbol === null` → ausdrücklich kein Symbol,
+ * - nichtleere Zeichenkette → eigener Override,
+ * - nicht gesetzt → `default_symbol` des Knotentyps, sonst keins.
+ */
+export function resolveNodeSymbol(node: ProjectNode, defs: ResolvedProjectDefinitions): EffectiveNodeSymbol {
+  if (node.symbol === null) return { symbol: null, source: 'none' };
+  const override = typeof node.symbol === 'string' ? node.symbol.trim() : '';
+  if (override) return { symbol: override, source: 'override' };
+  const fallback = defs.nodeTypeById.get(node.type)?.default_symbol?.trim() ?? '';
+  if (fallback) return { symbol: fallback, source: 'default' };
+  return { symbol: null, source: 'none' };
+}
+
+/** Symbol vor Sitzungs-Overrides (Typ-Standard oder gespeicherter Knotenwert). */
+export function baseNodeSymbol(node: ProjectNode, defs: ResolvedProjectDefinitions): string | null {
+  return resolveNodeSymbol(node, defs).symbol;
+}
+
+export function attributeDefsForType(
+  defs: ResolvedProjectDefinitions,
+  type: string,
+): NodeAttributeDefinition[] {
+  return defs.nodeTypeById.get(type)?.attribute_defs ?? [];
 }

@@ -1,4 +1,5 @@
 import { formatBmkTag, resolveProjectBmks } from '../domain/bmk';
+import { resolveNodeSymbol, resolveProjectDefinitions } from '../domain/definitions';
 import { buildSpaceIndex, spaceDisplayName, spacePathLabel } from '../domain/spaces';
 import { buildNodeIndex, isInterfaceEdge } from '../domain/topology';
 import type { Project } from '../domain/types';
@@ -109,6 +110,7 @@ export function buildProjectTables(project: Project): Record<TableId, TableModel
   const spaceIndex = buildSpaceIndex(project.spaces);
   const bmks = resolveProjectBmks(project.nodes, spaceIndex.byId);
   const nodeIndex = buildNodeIndex(project.nodes);
+  const defs = resolveProjectDefinitions(project);
 
   const spaceLabel = (spaceId: string): string => {
     const space = spaceIndex.byId.get(spaceId);
@@ -136,7 +138,7 @@ export function buildProjectTables(project: Project): Record<TableId, TableModel
         resolved ? formatBmkTag(resolved.bmk) : null,
         node.parent_id,
         node.power_w,
-        node.symbol,
+        resolveNodeSymbol(node, defs).symbol,
         ports.length,
       ],
     });

@@ -7,7 +7,7 @@
  * Aufruf im Projektverzeichnis:
  *   node scripts/generate-example.mjs
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import YAML from 'yaml';
@@ -28,6 +28,27 @@ const meta = {
     'GA: DDC-Station mit SMGW, acht Raumcontrollern und 16 Sensoren. ' +
     'Versorgungsschnittstellen ELT → GMA und ELT → GA.',
 };
+
+const catalog = JSON.parse(
+  readFileSync(resolve(ROOT, 'src/data/node-type-catalog.json'), 'utf8'),
+);
+const nodeType = (id) => {
+  const entry = catalog.types.find((candidate) => candidate.id === id);
+  if (!entry) throw new Error(`Knotentyp-Vorlage ${id} fehlt`);
+  return structuredClone(entry);
+};
+
+const systems = [
+  { id: 'ELT', label: 'Elektrotechnik', color: '#b45309' },
+  { id: 'GMA', label: 'Gefahrenmeldeanlage', color: '#b91c1c' },
+  { id: 'GA', label: 'Gebäudeautomation', color: '#0f766e' },
+  { id: 'BRAND', label: 'Brandschutz', color: '#6d28d9' },
+  { id: 'COMMON', label: 'Allgemein', color: '#475569' },
+];
+const nodeTypes = [
+  'HVP', 'UV', 'METER', 'SMGW', 'AD', 'SOCKET',
+  'SWITCH', 'LIGHT', 'SENSOR', 'CONTROLLER', 'DETECTOR', 'BMZ',
+].map(nodeType);
 
 // ---------------------------------------------------------------------------
 // Räume: 2 Geschosse × 20 Räume = 40 Räume
@@ -215,7 +236,6 @@ function normalRoomChildren(floorId, number) {
       system: 'ELT',
       location: r.id,
       name: `Steckdose ${r.name}`,
-      symbol: 'elt.socket',
     }),
     deviceNode({
       id: `SW-${floorId}-${suffix}`,
@@ -223,17 +243,13 @@ function normalRoomChildren(floorId, number) {
       system: 'ELT',
       location: r.id,
       name: `Lichtschalter ${r.name}`,
-      symbol: 'elt.switch',
-      children: [
-        deviceNode({
-          id: `L-${floorId}-${suffix}`,
-          type: 'LIGHT',
-          system: 'ELT',
-          location: r.id,
-          name: `Leuchte ${r.name}`,
-          symbol: 'elt.light',
-        }),
-      ],
+    }),
+    deviceNode({
+      id: `L-${floorId}-${suffix}`,
+      type: 'LIGHT',
+      system: 'ELT',
+      location: r.id,
+      name: `Leuchte ${r.name}`,
     }),
   ];
 }
@@ -249,28 +265,24 @@ function specialRoomChildren() {
       system: 'ELT',
       location: r.id,
       name: `3er-Steckdose ${r.name} ${label}`,
-      symbol: 'elt.socket',
       attrs: { gangs: 3 },
     });
-  const switchWithLight = (id, lightId, r) =>
+  const switchWithLight = (id, lightId, r) => [
     deviceNode({
       id,
       type: 'SWITCH',
       system: 'ELT',
       location: r.id,
       name: `Lichtschalter ${r.name}`,
-      symbol: 'elt.switch',
-      children: [
-        deviceNode({
-          id: lightId,
-          type: 'LIGHT',
-          system: 'ELT',
-          location: r.id,
-          name: `Leuchte ${r.name}`,
-          symbol: 'elt.light',
-        }),
-      ],
-    });
+    }),
+    deviceNode({
+      id: lightId,
+      type: 'LIGHT',
+      system: 'ELT',
+      location: r.id,
+      name: `Leuchte ${r.name}`,
+    }),
+  ];
   return {
     buero,
     besprechung,
@@ -279,8 +291,8 @@ function specialRoomChildren() {
       socket('S-OG-03-2', buero, '2'),
       socket('S-OG-04-1', besprechung, '1'),
       socket('S-OG-04-2', besprechung, '2'),
-      switchWithLight('SW-OG-03', 'L-OG-03', buero),
-      switchWithLight('SW-OG-04', 'L-OG-04', besprechung),
+      ...switchWithLight('SW-OG-03', 'L-OG-03', buero),
+      ...switchWithLight('SW-OG-04', 'L-OG-04', besprechung),
     ],
   };
 }
@@ -364,7 +376,6 @@ for (const def of UV_DEFS) {
       system: 'ELT',
       location: adLocation,
       name: adName,
-      symbol: 'elt.ad',
       attrs: { enclosure: 'IP54' },
       children,
     });
@@ -402,7 +413,6 @@ for (const def of UV_DEFS) {
     name: def.name,
     tag: `=ELT+${room(def.location).code}-${def.product}`,
     bmk: { function: 'ELT', location: room(def.location).code, product: def.product },
-    symbol: 'elt.uv',
     power_w: 9000,
     attrs: { voltage_v: 400, ip_rating: 'IP54' },
     bim_ref: { ifc_pset: 'Pset_DistributionBoardCommon' },
@@ -422,7 +432,6 @@ const hvpNode = {
   name: 'Hauptverteilung',
   tag: '=ELT+EG.01-HVP01',
   bmk: { function: 'ELT', location: 'EG.01', product: 'HVP01' },
-  symbol: 'elt.hvp',
   ports: hvpPorts,
   children: [
     {
@@ -433,7 +442,6 @@ const hvpNode = {
       name: 'Drehstromzähler',
       tag: '=ELT+EG.01-P1',
       bmk: { function: 'ELT', location: 'EG.01', product: 'P1' },
-      symbol: 'elt.meter',
       attrs: { meter_type: 'Drehstrom' },
     },
     ...uvNodes,
@@ -486,7 +494,6 @@ const bmzNode = {
   name: 'Brandmeldezentrale',
   tag: '=GMA+EG.01-Z01',
   bmk: { function: 'GMA', location: 'EG.01', product: 'Z01' },
-  symbol: 'gma.bmz',
   children: detectorNodes,
 };
 
@@ -540,7 +547,6 @@ for (const floor of FLOOR_DEFS) {
           system: 'GA',
           location: tempRoom.id,
           name: `Raumtemperatursensor ${tempRoom.name}`,
-          symbol: 'ga.sensor',
         }),
         deviceNode({
           id: sensorCo2Id,
@@ -548,7 +554,6 @@ for (const floor of FLOOR_DEFS) {
           system: 'GA',
           location: co2Room.id,
           name: `CO2-Sensor ${co2Room.name}`,
-          symbol: 'ga.sensor',
         }),
       ],
     });
@@ -575,7 +580,6 @@ const ddcNode = {
       name: 'Smart-Meter-Gateway',
       tag: '=GA+EG.01-GW1',
       bmk: { function: 'GA', location: 'EG.01', product: 'GW1' },
-      symbol: 'ga.smgw',
     },
     ...controllerNodes,
   ],
@@ -683,14 +687,18 @@ function flattenNodes(items) {
   return flat;
 }
 
+const flatNodes = flattenNodes(nestedNodes);
+
 const flatProject = {
   meta,
+  systems,
+  node_types: nodeTypes,
   spaces: flattenSpaces(nestedSpaces),
-  nodes: flattenNodes(nestedNodes),
+  nodes: flatNodes,
   edges,
 };
 
-const yamlDocument = { meta, spaces: nestedSpaces, nodes: nestedNodes, edges };
+const yamlDocument = { meta, systems, node_types: nodeTypes, spaces: nestedSpaces, nodes: nestedNodes, edges };
 const yamlText = YAML.stringify(yamlDocument, {
   lineWidth: 0,
   indent: 2,

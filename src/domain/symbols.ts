@@ -1,4 +1,5 @@
 import { ajv, mapAjvErrors } from './ajv';
+import { resolveNodeSymbol, resolveProjectDefinitions } from './definitions';
 import type { ValidationIssue } from './issues';
 import manifestSchema from './schemas/symbol-manifest.schema.json';
 import type { Project, System } from './types';
@@ -143,9 +144,11 @@ export function createSymbolIndex(manifest: SymbolManifest): Map<string, SymbolE
 
 export function collectSymbolReferences(project: Project): SymbolUsage[] {
   const usages: SymbolUsage[] = [];
+  const defs = resolveProjectDefinitions(project);
   for (const node of project.nodes) {
-    if (node.symbol) {
-      usages.push({ symbolId: node.symbol, kind: 'node', nodeId: node.id });
+    const symbol = resolveNodeSymbol(node, defs).symbol;
+    if (symbol) {
+      usages.push({ symbolId: symbol, kind: 'node', nodeId: node.id });
     }
     for (const port of node.ports ?? []) {
       if (port.symbol) {
